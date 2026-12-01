@@ -8,8 +8,15 @@
  * @module
  */
 
+import type * as assets from "../assets.js";
+import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
+import type * as inspections from "../inspections.js";
+import type * as missions from "../missions.js";
+import type * as observations from "../observations.js";
 import type * as organizations from "../organizations.js";
+import type * as sensors from "../sensors.js";
+import type * as validation from "../validation.js";
 
 import type {
   ApiFromModules,
@@ -18,8 +25,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  assets: typeof assets;
+  audit: typeof audit;
   auth: typeof auth;
+  inspections: typeof inspections;
+  missions: typeof missions;
+  observations: typeof observations;
   organizations: typeof organizations;
+  sensors: typeof sensors;
+  validation: typeof validation;
 }>;
 
 /**

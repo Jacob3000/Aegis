@@ -1,5 +1,5 @@
 import { QueryCtx, MutationCtx } from './_generated/server';
-import { Id } from './_generated/dataModel';
+import { Id, Doc } from './_generated/dataModel';
 
 /**
  * Authentication/authorisation boundary.
@@ -36,4 +36,16 @@ export async function listUserOrganisationIds(ctx: QueryCtx, userId: string): Pr
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .collect();
   return memberships.filter((m) => m.membershipStatus === 'active').map((m) => m.organisationId);
+}
+
+export async function requireAssetAccess(
+  ctx: QueryCtx | MutationCtx,
+  assetId: Id<'assets'>
+): Promise<{ userId: string; asset: Doc<'assets'> }> {
+  const asset = await ctx.db.get(assetId);
+  if (!asset) {
+    throw new Error('Asset not found');
+  }
+  const { userId } = await requireMembership(ctx, asset.organisationId);
+  return { userId, asset };
 }

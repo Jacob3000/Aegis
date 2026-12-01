@@ -2,9 +2,10 @@ import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 /**
- * Stage 2 application data model — tenant boundary only.
- * Domain entities (mission, asset, evidence, decision) arrive in Stage 4.
- * Invariants: every tenant-owned record carries organisationId (DOMAIN_MODEL.md §3.1).
+ * Stage 4A application data model — tenant boundary plus the inventory chain
+ * (mission → asset → sensor → observation → inspection).
+ * Invariants: every tenant-owned record carries organisationId (DOMAIN_MODEL.md §3.1);
+ * measurements carry units and timestamps (§3.2); records are append-only (§3.3).
  */
 export default defineSchema({
   organisations: defineTable({
@@ -39,4 +40,111 @@ export default defineSchema({
     target: v.optional(v.string()),
     at: v.number(),
   }).index('by_org', ['organisationId']),
+
+  missions: defineTable({
+    organisationId: v.id('organisations'),
+    name: v.string(),
+    objective: v.string(),
+    priority: v.union(v.literal('critical'), v.literal('high'), v.literal('medium'), v.literal('low')),
+    status: v.union(v.literal('draft'), v.literal('active'), v.literal('completed'), v.literal('archived')),
+    constraints: v.optional(v.array(v.string())),
+    riskAppetite: v.optional(v.string()),
+    decisionWindowDays: v.optional(v.number()),
+    ownerId: v.optional(v.string()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  }).index('by_org', ['organisationId']),
+
+  assets: defineTable({
+    organisationId: v.id('organisations'),
+    missionId: v.optional(v.id('missions')),
+    name: v.string(),
+    assetType: v.string(),
+    manufacturer: v.optional(v.string()),
+    model: v.optional(v.string()),
+    configuration: v.optional(v.any()),
+    installationDate: v.optional(v.number()),
+    operatingContext: v.optional(v.any()),
+    criticality: v.union(v.literal('critical'), v.literal('high'), v.literal('medium'), v.literal('low')),
+    lifecycleStatus: v.union(
+      v.literal('planned'),
+      v.literal('operational'),
+      v.literal('maintenance'),
+      v.literal('decommissioned')
+    ),
+    sourceType: v.union(v.literal('Operational'), v.literal('Simulation'), v.literal('Research')),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_org_mission', ['organisationId', 'missionId']),
+
+  sensors: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    channel: v.string(),
+    unit: v.string(),
+    location: v.optional(v.string()),
+    calibrationAt: v.optional(v.number()),
+    calibrationValidUntil: v.optional(v.number()),
+    status: v.union(v.literal('active'), v.literal('inactive'), v.literal('faulty'), v.literal('retired')),
+    validFrom: v.optional(v.number()),
+    validUntil: v.optional(v.number()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId']),
+
+  observations: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    sensorId: v.optional(v.id('sensors')),
+    observedAt: v.number(),
+    recordedAt: v.number(),
+    value: v.union(v.number(), v.null()),
+    unit: v.string(),
+    quality: v.union(v.literal('high'), v.literal('medium'), v.literal('low'), v.literal('unavailable')),
+    provenance: v.object({
+      sourceType: v.union(
+        v.literal('OnlineSensor'),
+        v.literal('Inspection'),
+        v.literal('ManualRecord'),
+        v.literal('Derived'),
+        v.literal('Simulation')
+      ),
+      source: v.string(),
+      sourceReference: v.optional(v.string()),
+      producer: v.optional(v.string()),
+      independenceGroup: v.optional(v.string()),
+    }),
+    uncertainty: v.optional(v.number()),
+    environment: v.optional(v.string()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId'])
+    .index('by_asset_observedAt', ['assetId', 'observedAt'])
+    .index('by_sensor', ['sensorId']),
+
+  inspections: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    decisionId: v.optional(v.string()),
+    interventionId: v.optional(v.string()),
+    requestedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    method: v.string(),
+    inspector: v.optional(v.string()),
+    qualityMode: v.optional(v.string()),
+    confidence: v.optional(v.number()),
+    uncertainty: v.optional(v.number()),
+    validityWindowDays: v.optional(v.number()),
+    status: v.union(v.literal('requested'), v.literal('in_progress'), v.literal('completed'), v.literal('cancelled')),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId']),
 });
