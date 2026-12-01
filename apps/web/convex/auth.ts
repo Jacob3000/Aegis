@@ -1,0 +1,39 @@
+import { QueryCtx, MutationCtx } from './_generated/server';
+import { Id } from './_generated/dataModel';
+
+/**
+ * Authentication/authorisation boundary.
+ * Authentication is not authorisation: every data operation must enforce
+ * organisation membership (SYSTEM_ARCHITECTURE.md §2).
+ */
+
+export async function requireUserIdentity(ctx: QueryCtx | MutationCtx): Promise<{ userId: string }> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) {
+    throw new Error('Not authenticated');
+  }
+  return { userId: identity.subject };
+}
+
+export async function requireMembership(
+  ctx: QueryCtx | MutationCtx,
+  organisationId: Id<'organisations'>
+): Promise<{ userId: string; role: 'admin' | 'engineer' | 'operator' | 'decision_owner' | 'researcher' | 'viewer' }> {
+  const { userId } = await requireUserIdentity(ctx);
+  const membership = await ctx.db
+    .query('memberships')
+    .withIndex('by_user_org', (q) => q.eq('userId', userId).eq('organisationId', organisationId))
+    .first();
+  if (!membership || membership.membershipStatus !== 'active') {
+    throw new Error('Not a member of this organisation');
+  }
+  return { userId, role: membership.role };
+}
+
+export async function listUserOrganisationIds(ctx: QueryCtx, userId: string): Promise<Id<'organisations'>[]> {
+  const memberships = await ctx.db
+    .query('memberships')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .collect();
+  return memberships.filter((m) => m.membershipStatus === 'active').map((m) => m.organisationId);
+}

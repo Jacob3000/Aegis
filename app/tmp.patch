@@ -1,0 +1,10 @@
+--- test_stage4a_events.ts
++++ test_stage4a_events.ts
+@@ -37,6 +37,7 @@
+     engine.step(); // Day 14 physics -> completion day 16
+     engine.step(); // Day 15
+     engine.step(); // Day 16
++    engine.step(); // Day 17
+ 
+     const events = engine.getState().events;
+ 

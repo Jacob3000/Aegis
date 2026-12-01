@@ -1,0 +1,8 @@
+{
+  "name": "Aegis",
+  "description": "An Engineering Intelligence System (EIS) designed to optimize lifecycle decisions under uncertainty.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
