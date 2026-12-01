@@ -13,7 +13,13 @@ const isPublicRoute = createRouteMatcher([
 
 export default clerkMiddleware(async (auth, req) => {
   if (!isPublicRoute(req)) {
-    await auth.protect();
+    // Bare auth.protect() rewrites anonymous requests to a 404 on Clerk
+    // development instances (dev-browser-missing) instead of redirecting.
+    // An explicit sign-in redirect keeps deep links working in every environment.
+    const { userId, redirectToSignIn } = await auth();
+    if (!userId) {
+      redirectToSignIn({ returnBackUrl: req.url });
+    }
   }
 });
 
