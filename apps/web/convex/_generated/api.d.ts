@@ -16,6 +16,8 @@ import type * as datasetVersions from "../datasetVersions.js";
 import type * as decisions from "../decisions.js";
 import type * as demo from "../demo.js";
 import type * as estimatedStates from "../estimatedStates.js";
+import type * as evidence from "../evidence.js";
+import type * as evidenceRules from "../evidenceRules.js";
 import type * as experimentRuns from "../experimentRuns.js";
 import type * as experiments from "../experiments.js";
 import type * as inspections from "../inspections.js";
@@ -45,6 +47,8 @@ declare const fullApi: ApiFromModules<{
   decisions: typeof decisions;
   demo: typeof demo;
   estimatedStates: typeof estimatedStates;
+  evidence: typeof evidence;
+  evidenceRules: typeof evidenceRules;
   experimentRuns: typeof experimentRuns;
   experiments: typeof experiments;
   inspections: typeof inspections;

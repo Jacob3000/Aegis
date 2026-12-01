@@ -2,6 +2,7 @@ import { query } from './_generated/server';
 import { v } from 'convex/values';
 import { requireAssetAccess, requireMembership } from './auth';
 import { Doc } from './_generated/dataModel';
+import { detectConflicts, groupOf } from './evidenceRules';
 
 /**
  * Asset Explorer (PRD §3.2): asset-centred condition and evidence view.
@@ -50,57 +51,6 @@ function summariseEstimate(estimate: Doc<'estimatedStates'>): EstimateSummary {
 function statusFor(latestObservedAt: number | null, cutoff: number): EvidenceStatus {
   if (latestObservedAt === null) return 'missing';
   return latestObservedAt >= cutoff ? 'fresh' : 'stale';
-}
-
-/**
- * Conflict rule: within the evidence window, observations for one channel are
- * grouped by independence group (falling back to provenance source). A conflict
- * is reported when the value ranges of two independent groups do not overlap —
- * disagreement is preserved, never silently overwritten (PRD §3.15, AEG-REQ-015).
- */
-interface ChannelReading {
-  group: string;
-  value: number;
-  observedAt: number;
-}
-
-function detectConflicts(readings: ChannelReading[]): {
-  conflict: boolean;
-  groups: { group: string; latestValue: number; latestAt: number }[];
-} {
-  const byGroup = new Map<string, ChannelReading[]>();
-  for (const reading of readings) {
-    const bucket = byGroup.get(reading.group) ?? [];
-    bucket.push(reading);
-    byGroup.set(reading.group, bucket);
-  }
-  const groups = [...byGroup.entries()].map(([group, list]) => {
-    const latest = list.reduce((a, b) => (b.observedAt > a.observedAt ? b : a));
-    return { group, latestValue: latest.value, latestAt: latest.observedAt };
-  });
-  if (groups.length < 2) return { conflict: false, groups };
-
-  // Full range comparison across independent groups using all window values.
-  const ranges = [...byGroup.values()].map((list) => {
-    const values = list.map((r) => r.value);
-    return { min: Math.min(...values), max: Math.max(...values) };
-  });
-  let conflict = false;
-  for (let i = 0; i < ranges.length && !conflict; i++) {
-    for (let j = i + 1; j < ranges.length; j++) {
-      const a = ranges[i];
-      const b = ranges[j];
-      if (a.max < b.min || b.max < a.min) {
-        conflict = true;
-        break;
-      }
-    }
-  }
-  return { conflict, groups };
-}
-
-function groupOf(reading: { provenance: Doc<'observations'>['provenance'] }): string {
-  return reading.provenance.independenceGroup ?? reading.provenance.source;
 }
 
 export const list = query({
@@ -169,7 +119,7 @@ export const list = query({
       for (const sensor of assetSensors) {
         const readings = windowObservations
           .filter((o) => o.sensorId === sensor._id && o.value !== null)
-          .map((o) => ({ group: groupOf(o), value: o.value as number, observedAt: o.observedAt }));
+          .map((o) => ({ group: groupOf(o.provenance), value: o.value as number, observedAt: o.observedAt }));
         const { conflict } = detectConflicts(readings);
         if (conflict) conflictChannels.push(sensor.channel);
       }
@@ -257,7 +207,7 @@ export const detail = query({
       const sensorLatest = observations.find((o) => o.sensorId === sensor._id) ?? null;
       const readings = sensorWindow
         .filter((o) => o.value !== null)
-        .map((o) => ({ group: groupOf(o), value: o.value as number, observedAt: o.observedAt }));
+        .map((o) => ({ group: groupOf(o.provenance), value: o.value as number, observedAt: o.observedAt }));
       const { conflict, groups } = detectConflicts(readings);
       return {
         sensor,

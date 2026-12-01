@@ -6,6 +6,7 @@ const TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-800',
   green: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   blue: 'border-sky-200 bg-sky-50 text-sky-700',
+  purple: 'border-violet-200 bg-violet-50 text-violet-700',
 } as const;
 
 export type Tone = keyof typeof TONES;

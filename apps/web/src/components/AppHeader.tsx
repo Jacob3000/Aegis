@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Centre' },
   { href: '/missions', label: 'Mission Centre' },
   { href: '/assets', label: 'Asset Explorer' },
+  { href: '/evidence', label: 'Evidence' },
 ];
 
 function OrganisationBadge() {
