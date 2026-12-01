@@ -260,4 +260,78 @@ export default defineSchema({
     .index('by_org', ['organisationId'])
     .index('by_asset', ['assetId'])
     .index('by_decision', ['decisionId']),
+
+  experiments: defineTable({
+    organisationId: v.id('organisations'),
+    name: v.string(),
+    objective: v.string(),
+    scenarioVersion: v.string(),
+    seedSet: v.array(v.number()),
+    policyVersions: v.array(v.string()),
+    modelVersions: v.array(v.string()),
+    configuration: v.any(),
+    status: v.union(
+      v.literal('draft'),
+      v.literal('ready'),
+      v.literal('running'),
+      v.literal('completed'),
+      v.literal('archived')
+    ),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId']),
+
+  experimentRuns: defineTable({
+    organisationId: v.id('organisations'),
+    experimentId: v.id('experiments'),
+    seed: v.number(),
+    scenario: v.any(),
+    policyVersion: v.string(),
+    modelVersion: v.optional(v.string()),
+    configurationHash: v.string(),
+    metrics: v.optional(v.any()),
+    results: v.optional(v.any()),
+    integrityStatus: v.union(v.literal('pending'), v.literal('verified'), v.literal('failed')),
+    completedAt: v.number(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_experiment', ['experimentId']),
+
+  datasetVersions: defineTable({
+    organisationId: v.id('organisations'),
+    name: v.string(),
+    sourceRecords: v.array(v.string()),
+    schemaVersion: v.string(),
+    labelDefinition: v.string(),
+    inclusionCriteria: v.optional(v.string()),
+    exclusionCriteria: v.optional(v.string()),
+    split: v.optional(v.any()),
+    qualityReport: v.optional(v.any()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId']),
+
+  modelVersions: defineTable({
+    organisationId: v.id('organisations'),
+    modelType: v.string(),
+    target: v.string(),
+    trainingDatasetVersionId: v.id('datasetVersions'),
+    featureSchemaVersion: v.string(),
+    trainingConfig: v.optional(v.any()),
+    metrics: v.optional(v.any()),
+    calibrationReport: v.optional(v.any()),
+    approvalStatus: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
+    deploymentStatus: v.union(
+      v.literal('not_deployed'),
+      v.literal('deployed'),
+      v.literal('retired')
+    ),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId']),
 });

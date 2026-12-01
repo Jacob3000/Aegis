@@ -1,0 +1,90 @@
+import { convexTest } from 'convex-test';
+import { describe, it, expect } from 'vitest';
+import { api } from './_generated/api';
+import * as datasetVersionsModule from './datasetVersions';
+import schema from './schema';
+import { modules } from './test.setup';
+
+function setup() {
+  const t = convexTest(schema, modules);
+  const alice = t.withIdentity({ subject: 'user_alice' });
+  const bob = t.withIdentity({ subject: 'user_bob' });
+  return { t, alice, bob };
+}
+
+async function aliceOrg() {
+  const { t, alice, bob } = setup();
+  const organisationId = await alice.mutation(api.organizations.create, { name: 'Org A' });
+  return { t, alice, bob, organisationId };
+}
+
+const datasetArgs = {
+  name: 'Bearing degradation labelled set',
+  sourceRecords: ['obs-1', 'obs-2', 'obs-3'],
+  schemaVersion: 'dataset-schema-v1',
+  labelDefinition: 'Degradation stage at end of observation window: Healthy|Early|Moderate|Severe|Critical',
+  inclusionCriteria: 'Assets with complete sensor coverage',
+  exclusionCriteria: 'GroundTruth simulation records',
+  split: { timeSplit: { trainUntilDay: 60, testFromDay: 61 } },
+  qualityReport: { missingValues: 0, duplicateRecords: 0 },
+};
+
+describe('datasetVersions (immutable snapshots)', () => {
+  it('exposes only create/list/get — no update, replace or delete export', () => {
+    expect(Object.keys(datasetVersionsModule).sort()).toEqual(['create', 'get', 'listByOrg']);
+  });
+
+  it('creates, lists and reads a dataset whose snapshot round-trips unchanged', async () => {
+    const { t, alice, organisationId } = await aliceOrg();
+    const datasetVersionId = await alice.mutation(api.datasetVersions.create, {
+      organisationId,
+      ...datasetArgs,
+    });
+
+    const first = await alice.query(api.datasetVersions.get, { datasetVersionId });
+    const second = await alice.query(api.datasetVersions.get, { datasetVersionId });
+    expect(first).toEqual(second);
+    expect(first?.labelDefinition).toContain('Degradation stage');
+    expect(first?.sourceRecords).toHaveLength(3);
+
+    const list = await alice.query(api.datasetVersions.listByOrg, { organisationId });
+    expect(list).toHaveLength(1);
+
+    const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
+    expect(audits.filter((a) => a.action === 'datasetVersion.create')).toHaveLength(1);
+  });
+
+  it('requires an explicit label definition and non-empty source records (invariant §3.12)', async () => {
+    const { alice, organisationId } = await aliceOrg();
+    await expect(
+      alice.mutation(api.datasetVersions.create, {
+        organisationId,
+        ...datasetArgs,
+        labelDefinition: ' ',
+      })
+    ).rejects.toThrowError(/labelDefinition must be a non-empty string/);
+    await expect(
+      alice.mutation(api.datasetVersions.create, {
+        organisationId,
+        ...datasetArgs,
+        sourceRecords: [],
+      })
+    ).rejects.toThrowError(/sourceRecords must not be empty/);
+  });
+
+  it('enforces the tenant boundary', async () => {
+    const { alice, bob, organisationId } = await aliceOrg();
+    const datasetVersionId = await alice.mutation(api.datasetVersions.create, {
+      organisationId,
+      ...datasetArgs,
+    });
+    await bob.mutation(api.organizations.create, { name: 'Org B' });
+
+    await expect(
+      bob.query(api.datasetVersions.listByOrg, { organisationId })
+    ).rejects.toThrowError(/Not a member of this organisation/);
+    await expect(
+      bob.query(api.datasetVersions.get, { datasetVersionId })
+    ).rejects.toThrowError(/Not a member of this organisation/);
+  });
+});
