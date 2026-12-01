@@ -13,6 +13,7 @@ import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as datasetVersions from "../datasetVersions.js";
 import type * as decisions from "../decisions.js";
+import type * as demo from "../demo.js";
 import type * as estimatedStates from "../estimatedStates.js";
 import type * as experimentRuns from "../experimentRuns.js";
 import type * as experiments from "../experiments.js";
@@ -26,6 +27,7 @@ import type * as outcomes from "../outcomes.js";
 import type * as predictions from "../predictions.js";
 import type * as sensors from "../sensors.js";
 import type * as validation from "../validation.js";
+import type * as workspace from "../workspace.js";
 
 import type {
   ApiFromModules,
@@ -39,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   datasetVersions: typeof datasetVersions;
   decisions: typeof decisions;
+  demo: typeof demo;
   estimatedStates: typeof estimatedStates;
   experimentRuns: typeof experimentRuns;
   experiments: typeof experiments;
@@ -52,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   predictions: typeof predictions;
   sensors: typeof sensors;
   validation: typeof validation;
+  workspace: typeof workspace;
 }>;
 
 /**

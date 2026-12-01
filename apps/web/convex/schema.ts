@@ -53,6 +53,8 @@ export default defineSchema({
     ownerId: v.optional(v.string()),
     createdAt: v.number(),
     createdBy: v.string(),
+    updatedAt: v.optional(v.number()),
+    updatedBy: v.optional(v.string()),
   }).index('by_org', ['organisationId']),
 
   assets: defineTable({

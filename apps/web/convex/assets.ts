@@ -69,6 +69,22 @@ export const listByOrg = query({
   },
 });
 
+export const listByMission = query({
+  args: { missionId: v.id('missions') },
+  handler: async (ctx, { missionId }) => {
+    const mission = await ctx.db.get(missionId);
+    if (!mission) throw new Error('Mission not found');
+    await requireMembership(ctx, mission.organisationId);
+    return await ctx.db
+      .query('assets')
+      .withIndex('by_org_mission', (q) =>
+        q.eq('organisationId', mission.organisationId).eq('missionId', missionId)
+      )
+      .order('asc')
+      .collect();
+  },
+});
+
 export const get = query({
   args: { assetId: v.id('assets') },
   handler: async (ctx, { assetId }) => {

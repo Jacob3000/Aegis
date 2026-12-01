@@ -93,4 +93,89 @@ describe('missions', () => {
     ).rejects.toThrowError(/Not a member of this organisation/);
     await expect(t.query(api.missions.get, { missionId })).rejects.toThrowError(/Not authenticated/);
   });
+
+  it('updates mission context fields with audit and updatedAt (AEG-REQ-003)', async () => {
+    const { t, alice, organisationId } = await aliceOrg();
+    const missionId = await alice.mutation(api.missions.create, {
+      organisationId,
+      ...missionArgs,
+    });
+
+    await alice.mutation(api.missions.update, {
+      missionId,
+      priority: 'critical',
+      status: 'completed',
+      constraints: ['Crew transfer window only'],
+      riskAppetite: 'Averse',
+      decisionWindowDays: 7,
+    });
+
+    const updated = await alice.query(api.missions.get, { missionId });
+    expect(updated?.priority).toBe('critical');
+    expect(updated?.status).toBe('completed');
+    expect(updated?.constraints).toEqual(['Crew transfer window only']);
+    expect(updated?.riskAppetite).toBe('Averse');
+    expect(updated?.decisionWindowDays).toBe(7);
+    expect(updated?.createdBy).toBe('user_alice');
+    expect(updated?.updatedBy).toBe('user_alice');
+    expect(updated?.updatedAt).toBeGreaterThan(0);
+
+    const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
+    expect(audits.filter((a) => a.action === 'mission.update')).toHaveLength(1);
+  });
+
+  it('mission context changes do not rewrite recorded decision snapshots (AEG-ACC-002)', async () => {
+    const { alice, organisationId } = await aliceOrg();
+    const missionId = await alice.mutation(api.missions.create, {
+      organisationId,
+      ...missionArgs,
+    });
+    const assetId = await alice.mutation(api.assets.create, {
+      organisationId,
+      missionId,
+      name: 'Wind Turbine A',
+      assetType: 'Wind Turbine',
+      criticality: 'critical',
+      lifecycleStatus: 'operational',
+      sourceType: 'Operational',
+    });
+    const contextSnapshot = {
+      missionName: missionArgs.name,
+      missionPriority: 'high',
+      decisionWindowDays: null,
+    };
+    const decisionId = await alice.mutation(api.decisions.create, {
+      assetId,
+      missionId,
+      disposition: 'Select',
+      rationale: 'Act within mission context.',
+      contextSnapshot,
+      decidedAt: 1_700_000_000_000,
+      decisionEngineVersion: 'decision-v0.1',
+    });
+
+    await alice.mutation(api.missions.update, {
+      missionId,
+      name: 'Renamed availability programme',
+      priority: 'critical',
+    });
+
+    const decision = await alice.query(api.decisions.get, { decisionId });
+    expect(decision?.contextSnapshot).toEqual(contextSnapshot);
+    const mission = await alice.query(api.missions.get, { missionId });
+    expect(mission?.name).toBe('Renamed availability programme');
+  });
+
+  it('rejects cross-tenant mission updates', async () => {
+    const { alice, bob, organisationId } = await aliceOrg();
+    const missionId = await alice.mutation(api.missions.create, {
+      organisationId,
+      ...missionArgs,
+    });
+    await bob.mutation(api.organizations.create, { name: 'Org B' });
+
+    await expect(
+      bob.mutation(api.missions.update, { missionId, priority: 'low' })
+    ).rejects.toThrowError(/Not a member of this organisation/);
+  });
 });

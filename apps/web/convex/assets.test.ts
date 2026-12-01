@@ -91,4 +91,42 @@ describe('assets', () => {
       /Not a member of this organisation/
     );
   });
+
+  it('lists only the assets associated with a mission (AEG-REQ-002)', async () => {
+    const { alice, bob, organisationId } = await aliceOrg();
+    const missionOne = await alice.mutation(api.missions.create, {
+      organisationId,
+      name: 'Mission One',
+      objective: 'First',
+      priority: 'high',
+    });
+    const missionTwo = await alice.mutation(api.missions.create, {
+      organisationId,
+      name: 'Mission Two',
+      objective: 'Second',
+      priority: 'low',
+    });
+    const assetOne = await alice.mutation(api.assets.create, {
+      organisationId,
+      missionId: missionOne,
+      ...assetArgs,
+    });
+    await alice.mutation(api.assets.create, {
+      organisationId,
+      missionId: missionTwo,
+      name: 'Wind Turbine B',
+      assetType: 'Wind Turbine',
+      criticality: 'medium',
+      lifecycleStatus: 'planned',
+      sourceType: 'Operational',
+    });
+
+    const forMissionOne = await alice.query(api.assets.listByMission, { missionId: missionOne });
+    expect(forMissionOne.map((a) => a._id)).toEqual([assetOne]);
+
+    await bob.mutation(api.organizations.create, { name: 'Org B' });
+    await expect(
+      bob.query(api.assets.listByMission, { missionId: missionOne })
+    ).rejects.toThrowError(/Not a member of this organisation/);
+  });
 });
