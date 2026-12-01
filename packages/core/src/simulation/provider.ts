@@ -1,6 +1,5 @@
-// @ts-nocheck
 import { DataProvider } from '../domain/provider';
-import { Asset, AssetState, Decision, EngineerFeedback, EpistemicState, Evidence, FutureStatePrediction, Mission, Outcome, Prediction, ReasoningState, Recommendation } from '../domain/models';
+import { Asset, AssetState, Decision, EngineerFeedback, EpistemicState, EstimatedAssetState, Evidence, FutureStatePrediction, Mission, Outcome, Prediction, ReasoningState, Recommendation } from '../domain/models';
 import { DecisionRecord, DecisionSituation, InformationRequest } from '../domain/decision';
 import { EvaluationRun } from '../domain/evaluation';
 import { GroundTruth } from './models';
@@ -170,7 +169,7 @@ export class SimulationDataProvider implements DataProvider {
     const history = (simState.events || []).map((evt, idx) => ({
       id: `sim-hist-${idx}`,
       date: new Date(Date.now() - Math.max(0, (day - evt.day)) * 86400000).toISOString(),
-      type: (evt.type === 'intervention' ? 'Maintenance' : evt.type === 'failure' ? 'Failure' : 'Observation') as 'Maintenance' | 'Inspection' | 'Observation' | 'Decision' | 'Failure',
+      type: ((evt.type as string) === 'intervention' ? 'Maintenance' : (evt.type as string) === 'failure' ? 'Failure' : 'Observation') as 'Maintenance' | 'Inspection' | 'Observation' | 'Decision' | 'Failure',
       title: `Day ${evt.day}: ${evt.message}`,
       description: `Telemetry event logged on simulation day ${evt.day} (${evt.type})`
     }));

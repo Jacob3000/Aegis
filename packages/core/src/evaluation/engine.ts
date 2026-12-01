@@ -1,5 +1,3 @@
-// @ts-nocheck
-import { EstimatedAssetState } from '../domain/models';
 import { EstimatedAssetState, FutureStatePrediction } from '../domain/models';
 import { DecisionRecord } from '../domain/decision';
 import { GroundTruth } from '../simulation/models';
@@ -48,12 +46,13 @@ export class EvaluationEngine {
     };
 
     const maxDay = groundTruth.length > 0 ? groundTruth[groundTruth.length - 1].day : 0;
+    const startDay = groundTruth.length > 0 ? groundTruth[0].day : 0;
     
     return {
-      evaluationId: 'eval-' + Date.now(),
+      evaluationId: `eval-${assetId}-d${startDay}-${maxDay}`,
       assetId,
       evaluationTime: new Date().toISOString(),
-      simulationStartDay: groundTruth.length > 0 ? groundTruth[0].day : 0,
+      simulationStartDay: startDay,
       simulationEndDay: maxDay,
       evaluatorVersion: 'evaluator-v0.1',
       estimationVersion: 'baseline-v0.1',
@@ -71,12 +70,13 @@ export class EvaluationEngine {
     for (const state of states) {
       const actual = gt.find(g => g.day === (state as any).day);
       if (actual) {
-        const error = state.estimatedDegradation - actual.degradation;
+        const estimated = state.estimatedDegradation as number;
+        const error = estimated - actual.degradation;
         let estimatedCondition = 'Healthy';
-        if (state.estimatedDegradation >= 0.85) estimatedCondition = 'Critical';
-        else if (state.estimatedDegradation >= 0.65) estimatedCondition = 'Severe degradation';
-        else if (state.estimatedDegradation >= 0.40) estimatedCondition = 'Moderate degradation';
-        else if (state.estimatedDegradation >= 0.20) estimatedCondition = 'Early degradation';
+        if (estimated >= 0.85) estimatedCondition = 'Critical';
+        else if (estimated >= 0.65) estimatedCondition = 'Severe degradation';
+        else if (estimated >= 0.40) estimatedCondition = 'Moderate degradation';
+        else if (estimated >= 0.20) estimatedCondition = 'Early degradation';
         
         evals.push({
           day: (state as any).day,
@@ -106,14 +106,14 @@ export class EvaluationEngine {
         const actual = gt.find(g => g.day === targetDay);
         
         if (actual) {
-           const error = h.centralEstimate - actual.degradation;
+           const error = (h.centralEstimate as number) - actual.degradation;
            const isCovered = h.range ? (actual.degradation >= h.range.lowerBound && actual.degradation <= h.range.upperBound) : false;
            evals.push({
              predictionId: p.id,
              forecastOrigin: originDay,
              forecastTarget: targetDay,
              horizonDays: h.horizonDays,
-             centralEstimate: h.centralEstimate,
+             centralEstimate: h.centralEstimate as number,
              actualValue: actual.degradation,
              absoluteError: Math.abs(error),
              signedError: error,
@@ -130,7 +130,7 @@ export class EvaluationEngine {
              forecastOrigin: originDay,
              forecastTarget: targetDay,
              horizonDays: h.horizonDays,
-             centralEstimate: h.centralEstimate,
+             centralEstimate: h.centralEstimate as number,
              actualValue: 0,
              absoluteError: 0,
              signedError: 0,
@@ -231,7 +231,7 @@ export class EvaluationEngine {
     return responses;
   }
 
-  private calculateStateMetrics(evals: StateEvaluation[]) {
+  private calculateStateMetrics(evals: StateEvaluation[]): EvaluationResult['metrics']['state'] {
      if (evals.length === 0) return { mae: 0, bias: 0, maxError: 0, classificationAccuracy: 0, coverage: 0, validSamples: 0, missingSamples: 0 };
      
      let sumAbsError = 0;

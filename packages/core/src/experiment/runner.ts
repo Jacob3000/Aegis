@@ -18,7 +18,7 @@ export class ExperimentRunner {
 
   public runExperiment(scenario: Scenario, customSeed?: number): ExperimentRun {
     const seed = customSeed !== undefined ? customSeed : scenario.seed;
-    const experimentId = `EXP-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`;
+    const experimentId = `EXP-${scenario.scenarioId}-s${seed}-r${this.history.length}`;
     
     const configSnapshot = JSON.parse(JSON.stringify(scenario.configuration));
     configSnapshot.seed = seed;

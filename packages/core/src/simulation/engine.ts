@@ -78,13 +78,13 @@ export class SimulationEngine {
 
     if (intervention.interventionType === 'Physical Intervention') {
       newIntervention.endDay = this.state.day + 2; 
-      this.state.events.push({ eventId: `evt-${Date.now()}-${Math.floor(Math.random()*1000)}`, day: this.state.day, message: `Maintenance intervention scheduled (Downtime: 2 days).`, type: 'info', eventType: 'MaintenanceScheduled', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
+      this.state.events.push({ eventId: `evt-${this.state.day}-${this.state.events.length}`, day: this.state.day, message: `Maintenance intervention scheduled (Downtime: 2 days).`, type: 'info', eventType: 'MaintenanceScheduled', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
     } else if (intervention.interventionType === 'Information Gathering') {
       newIntervention.endDay = this.state.day + 1; 
-      this.state.events.push({ eventId: `evt-${Date.now()}-${Math.floor(Math.random()*1000)}`, day: this.state.day, message: `Inspection scheduled.`, type: 'info', eventType: 'InspectionScheduled', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
+      this.state.events.push({ eventId: `evt-${this.state.day}-${this.state.events.length}`, day: this.state.day, message: `Inspection scheduled.`, type: 'info', eventType: 'InspectionScheduled', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
     } else {
       newIntervention.endDay = this.state.day;
-      this.state.events.push({ eventId: `evt-${Date.now()}-${Math.floor(Math.random()*1000)}`, day: this.state.day, message: `Monitoring intervention recorded.`, type: 'info', eventType: 'Monitor', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
+      this.state.events.push({ eventId: `evt-${this.state.day}-${this.state.events.length}`, day: this.state.day, message: `Monitoring intervention recorded.`, type: 'info', eventType: 'Monitor', interventionId: intervention.interventionId, decisionId: intervention.decisionId, assetId: intervention.targetAssetId });
     }
     
     this.state.activeInterventions.push(newIntervention);
@@ -119,11 +119,11 @@ export class SimulationEngine {
         if (inv.type === 'Physical Intervention' && inv.endDay !== undefined && day > inv.endDay) {
           inv.status = 'Completed';
           prevD = Math.max(config.initialDegradation, prevD - 0.4);
-          this.state.events.push({ eventId: `evt-${Date.now()}-${Math.floor(Math.random()*1000)}`, day, message: `Maintenance completed. Asset condition improved.`, type: 'info', eventType: 'MaintenanceCompleted', interventionId: inv.interventionId, decisionId: inv.sourceDecisionId, assetId: inv.targetAssetId });
+          this.state.events.push({ eventId: `evt-${day}-${this.state.events.length}`, day, message: `Maintenance completed. Asset condition improved.`, type: 'info', eventType: 'MaintenanceCompleted', interventionId: inv.interventionId, decisionId: inv.sourceDecisionId, assetId: inv.targetAssetId });
         } else if (inv.type === 'Information Gathering' && inv.endDay !== undefined && day >= inv.endDay) {
           inv.status = 'Completed';
           completedInspectionsThisStep.push(inv);
-          this.state.events.push({ eventId: `evt-${Date.now()}-${Math.floor(Math.random()*1000)}`, day, message: `Inspection completed.`, type: 'info', eventType: 'InspectionCompleted', interventionId: inv.interventionId, decisionId: inv.sourceDecisionId, assetId: inv.targetAssetId });
+          this.state.events.push({ eventId: `evt-${day}-${this.state.events.length}`, day, message: `Inspection completed.`, type: 'info', eventType: 'InspectionCompleted', interventionId: inv.interventionId, decisionId: inv.sourceDecisionId, assetId: inv.targetAssetId });
         } else if (inv.type === 'Monitor') {
           inv.status = 'Completed';
         }

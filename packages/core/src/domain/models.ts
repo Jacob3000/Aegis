@@ -25,6 +25,9 @@ export interface Asset {
   missionId: string;
   metadata: Record<string, any>;
   // UI extended fields
+  currentState?: string;
+  stateConfidence?: number;
+  stateExplanation?: string;
   missionContext?: { role: string; impact: string };
   openDecisionIds?: string[];
   evidenceSummary?: any[];

@@ -1,6 +1,13 @@
 import { Scenario } from './models';
 import { SimulationConfig } from '../simulation/models';
 
+/**
+ * Authoring timestamp of the predefined scenario library.
+ * Module-load wall-clock time was replaced with this constant so library
+ * metadata is deterministic across runs (slice 2 determinism policy).
+ */
+const SCENARIO_LIBRARY_AUTHORED_AT = '2026-11-30T00:00:00.000Z';
+
 function createBaseConfig(seed: number): SimulationConfig {
   return {
     scenarioId: '',
@@ -33,7 +40,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1001,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Healthy Stable',
     configuration: {
@@ -51,7 +58,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1002,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Gradual Degradation',
     configuration: {
@@ -69,7 +76,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1003,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Accelerating Degradation',
     configuration: {
@@ -87,7 +94,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1004,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'High Load Healthy',
     configuration: {
@@ -105,7 +112,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1005,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Sensor Dropout',
     configuration: {
@@ -126,7 +133,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1006,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Conflicting Evidence',
     configuration: {
@@ -143,7 +150,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1007,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Sudden Degradation',
     configuration: {
@@ -162,7 +169,7 @@ export const PREDEFINED_SCENARIOS: Scenario[] = [
     durationDays: 100,
     seed: 1008,
     scenarioVersion: 'scenario-v0.1',
-    createdAt: new Date().toISOString(),
+    createdAt: SCENARIO_LIBRARY_AUTHORED_AT,
     status: 'Ready',
     type: 'Limited Decision Window',
     configuration: {

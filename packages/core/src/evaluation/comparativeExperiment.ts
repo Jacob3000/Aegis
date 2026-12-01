@@ -38,7 +38,7 @@ export class ComparativeExperimentRunner {
             const provider = new SimulationDataProvider(engine);
 
             const experimentRun: ComparativeExperimentRun = {
-                experimentId: `exp-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                experimentId: `exp-${experimentGroupId}-${config.scenarioId}-${policy.id}-s${config.seed}`,
                 experimentGroupId,
                 scenarioId: config.scenarioId,
                 scenarioVersion: '1.0',
@@ -87,7 +87,7 @@ export class ComparativeExperimentRunner {
                     
                     if (situation) {
                         const snapshot: PolicyInformationSnapshot = {
-                            decisionId: `dec-${Date.now()}`,
+                            decisionId: `dec-${config.scenarioId}-${policy.id}-d${day}`,
                             simulationDay: day,
                             scenarioId: config.scenarioId,
                             assetId: 'ast-sim-001',
@@ -236,7 +236,7 @@ export class ComparativeExperimentRunner {
                                 await (provider as any).saveDecisionRecord(record);
                                 
                                 await (provider as any).saveIntervention({
-                                    interventionId: `int-${Date.now()}-${Math.random().toString(36).substr(2,5)}`,
+                                    interventionId: `int-${snapshot.decisionId}`,
                                     decisionId: snapshot.decisionId,
                                     simulationDay: day,
                                     interventionType: recommendation.actionType,

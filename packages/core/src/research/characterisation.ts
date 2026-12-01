@@ -189,7 +189,7 @@ export class CharacterisationEngine {
     const findings = this.generateFindings(scenarioSummaries);
 
     return {
-      characterisationId: `CHAR-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`,
+      characterisationId: `CHAR-${validRuns.length}-${validRuns[0]?.experimentId ?? 'empty'}`,
       characterisationVersion: 'baseline-v0.1',
       createdAt: new Date().toISOString(),
       experimentRunIds: validRuns.map(r => r.experimentId),
@@ -217,7 +217,7 @@ export class CharacterisationEngine {
     // 1. High Estimation Error
     if (run.evaluationRun.results.metrics.state.maxError > 0.3) {
       failures.push({
-        failureCaseId: `FC-${Math.floor(Math.random() * 100000).toString()}`,
+        failureCaseId: `FC-${run.experimentId}-${failures.length}`,
         experimentRunId: run.experimentId,
         scenarioId: run.scenarioId,
         simulationDay: 0,
@@ -233,7 +233,7 @@ export class CharacterisationEngine {
     const pred14 = run.evaluationRun.results.metrics.prediction.byHorizon[14];
     if (pred14 && pred14.mae > 0.25) {
       failures.push({
-        failureCaseId: `FC-${Math.floor(Math.random() * 100000).toString()}`,
+        failureCaseId: `FC-${run.experimentId}-${failures.length}`,
         experimentRunId: run.experimentId,
         scenarioId: run.scenarioId,
         simulationDay: 0,
@@ -249,7 +249,7 @@ export class CharacterisationEngine {
     const dr = run.evaluationRun.results.metrics.state.degradationResponses?.find(r => r.threshold === 0.50);
     if (dr && dr.missedDetection) {
       failures.push({
-        failureCaseId: `FC-${Math.floor(Math.random() * 100000).toString()}`,
+        failureCaseId: `FC-${run.experimentId}-${failures.length}`,
         experimentRunId: run.experimentId,
         scenarioId: run.scenarioId,
         simulationDay: dr.groundTruthCrossingDay || 0,
