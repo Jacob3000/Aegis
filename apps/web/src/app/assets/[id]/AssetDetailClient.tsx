@@ -26,7 +26,7 @@ function LinkList({
 }: {
   title: string;
   count: number;
-  items: { key: string; label: string; meta: string }[];
+  items: { key: string; label: string; meta: string; href?: string }[];
   empty: string;
 }) {
   return (
@@ -43,7 +43,16 @@ function LinkList({
         <ul className="mt-2 space-y-1.5">
           {items.map((item) => (
             <li key={item.key} className="text-sm">
-              <span className="text-zinc-900">{item.label}</span>
+              {item.href ? (
+                <Link
+                  href={item.href}
+                  className="text-zinc-900 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <span className="text-zinc-900">{item.label}</span>
+              )}
               <span className="ml-2 text-xs text-zinc-500">{item.meta}</span>
             </li>
           ))}
@@ -75,6 +84,12 @@ function AssetDetail({ assetId }: { assetId: Id<'assets'> }) {
           <Badge tone={asset.sourceType === 'Simulation' ? 'blue' : 'zinc'}>
             {asset.sourceType === 'Simulation' ? '[Demo] Simulation' : asset.sourceType}
           </Badge>
+          <Link
+            href={`/workspace/${asset._id}`}
+            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700"
+          >
+            Decision Workspace
+          </Link>
         </div>
         <p className="mt-1 text-sm text-zinc-600">
           {asset.assetType}
@@ -354,6 +369,7 @@ function AssetDetail({ assetId }: { assetId: Id<'assets'> }) {
             key: d._id,
             label: d.disposition,
             meta: `${formatTimestamp(d.decidedAt)} · ${d.actorId}`,
+            href: `/decisions/${d._id}`,
           }))}
         />
         <LinkList

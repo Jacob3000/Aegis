@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: '/assets', label: 'Asset Explorer' },
   { href: '/evidence', label: 'Evidence' },
   { href: '/reasoning', label: 'Reasoning' },
+  { href: '/decisions', label: 'Decisions' },
 ];
 
 function OrganisationBadge() {

@@ -193,6 +193,52 @@ export default defineSchema({
     .index('by_org', ['organisationId'])
     .index('by_asset', ['assetId']),
 
+  // Pre-decision candidate options for the Decision Workspace. Alternatives
+  // are editable until a decision freezes them into an immutable snapshot.
+  decisionAlternatives: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    name: v.string(),
+    description: v.optional(v.string()),
+    actionType: v.union(
+      v.literal('Physical Intervention'),
+      v.literal('Information Gathering'),
+      v.literal('Monitor')
+    ),
+    estimatedCost: v.union(
+      v.literal('Low'),
+      v.literal('Moderate'),
+      v.literal('High'),
+      v.literal('Very High'),
+      v.literal('Unknown')
+    ),
+    estimatedDowntime: v.number(),
+    safetyImpact: v.union(v.literal('High'), v.literal('Moderate'), v.literal('Low')),
+    continuityImpact: v.union(
+      v.literal('Positive'),
+      v.literal('Minimal Disruption'),
+      v.literal('Moderate Disruption'),
+      v.literal('High Disruption')
+    ),
+    lifecycleImpact: v.optional(v.string()),
+    informationImpact: v.union(v.literal('High'), v.literal('Moderate'), v.literal('Low')),
+    reversibility: v.union(
+      v.literal('High'),
+      v.literal('Moderate'),
+      v.literal('Low'),
+      v.literal('Unknown')
+    ),
+    timeRequirementDays: v.number(),
+    prerequisites: v.optional(v.array(v.string())),
+    predictedOutcomes: v.optional(v.array(v.string())),
+    uncertainties: v.optional(v.array(v.string())),
+    assumptions: v.optional(v.array(v.string())),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_asset', ['assetId'])
+    .index('by_org', ['organisationId']),
+
   decisions: defineTable({
     organisationId: v.id('organisations'),
     assetId: v.id('assets'),
