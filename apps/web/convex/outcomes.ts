@@ -22,6 +22,7 @@ export const create = mutation({
     downtimeDays: v.optional(v.number()),
     evaluationMethod: v.string(),
     outcomeQuality: v.union(v.literal('high'), v.literal('medium'), v.literal('low')),
+    consequenceMode: v.optional(v.union(v.literal('simulated'), v.literal('actual'))),
     recordedAt: v.number(),
   },
   handler: async (ctx, args) => {
@@ -65,6 +66,7 @@ export const create = mutation({
       downtimeDays: args.downtimeDays,
       evaluationMethod: args.evaluationMethod,
       outcomeQuality: args.outcomeQuality,
+      consequenceMode: args.consequenceMode,
       recordedAt: args.recordedAt,
       createdAt: now,
       createdBy: userId,

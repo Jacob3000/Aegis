@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: '/evidence', label: 'Evidence' },
   { href: '/reasoning', label: 'Reasoning' },
   { href: '/decisions', label: 'Decisions' },
+  { href: '/interventions', label: 'Interventions' },
 ];
 
 function OrganisationBadge() {

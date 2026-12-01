@@ -133,15 +133,41 @@ export default defineSchema({
   inspections: defineTable({
     organisationId: v.id('organisations'),
     assetId: v.id('assets'),
-    decisionId: v.optional(v.string()),
-    interventionId: v.optional(v.string()),
+    decisionId: v.optional(v.id('decisions')),
+    interventionId: v.optional(v.id('interventions')),
     requestedAt: v.number(),
     completedAt: v.optional(v.number()),
     method: v.string(),
     inspector: v.optional(v.string()),
+    instrument: v.optional(v.string()),
     qualityMode: v.optional(v.string()),
     confidence: v.optional(v.number()),
     uncertainty: v.optional(v.number()),
+    // AEG-REQ-043: measured values with per-value uncertainty.
+    measurements: v.optional(
+      v.array(
+        v.object({
+          channel: v.string(),
+          value: v.union(v.number(), v.null()),
+          unit: v.string(),
+          uncertainty: v.optional(v.number()),
+        })
+      )
+    ),
+    // AEG-REQ-043: sensor verification and contradiction status recorded
+    // with the inspection, not inferred later.
+    sensorVerification: v.optional(
+      v.array(
+        v.object({
+          sensorType: v.string(),
+          verifiedWorking: v.boolean(),
+          note: v.optional(v.string()),
+        })
+      )
+    ),
+    contradictionStatus: v.optional(
+      v.union(v.literal('none'), v.literal('detected'), v.literal('resolved'))
+    ),
     validityWindowDays: v.optional(v.number()),
     status: v.union(v.literal('requested'), v.literal('in_progress'), v.literal('completed'), v.literal('cancelled')),
     createdAt: v.number(),
@@ -271,7 +297,8 @@ export default defineSchema({
       v.literal('scheduled'),
       v.literal('in_progress'),
       v.literal('completed'),
-      v.literal('cancelled')
+      v.literal('cancelled'),
+      v.literal('failed')
     ),
     scheduledAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
@@ -280,6 +307,8 @@ export default defineSchema({
     informationEffects: v.optional(v.string()),
     cost: v.optional(v.number()),
     downtimeDays: v.optional(v.number()),
+    // AEG-REQ-045: downtime is classified as simulated or actual, never blended.
+    downtimeKind: v.optional(v.union(v.literal('simulated'), v.literal('actual'))),
     createdAt: v.number(),
     createdBy: v.string(),
   })
@@ -301,6 +330,8 @@ export default defineSchema({
     downtimeDays: v.optional(v.number()),
     evaluationMethod: v.string(),
     outcomeQuality: v.union(v.literal('high'), v.literal('medium'), v.literal('low')),
+    // AEG-REQ-045: physical consequences are labelled simulated or actual.
+    consequenceMode: v.optional(v.union(v.literal('simulated'), v.literal('actual'))),
     recordedAt: v.number(),
     createdAt: v.number(),
     createdBy: v.string(),

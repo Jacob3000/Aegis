@@ -15,6 +15,10 @@ import {
   Tone,
 } from '@/components/ui';
 import { formatTimestamp } from '@/lib/format';
+import {
+  InterventionStatusBadge,
+  TYPE_LABEL,
+} from '@/components/InterventionControls';
 
 const DISPOSITION_TONE: Record<string, Tone> = {
   Select: 'green',
@@ -200,6 +204,7 @@ function AnalysisCard({
 
 function DecisionRecordClient({ decisionId }: { decisionId: Id<'decisions'> }) {
   const decision = useQuery(api.decisions.get, { decisionId });
+  const interventions = useQuery(api.interventions.listByDecision, { decisionId });
 
   if (decision === undefined) return <Loading label="Loading decision record…" />;
   if (decision === null) {
@@ -473,6 +478,42 @@ function DecisionRecordClient({ decisionId }: { decisionId: Id<'decisions'> }) {
           </ul>
         </Card>
       </div>
+
+      <Card>
+        <div className="flex items-center gap-2">
+          <CardTitle>Interventions from this decision (AEG-ACC-028)</CardTitle>
+          <Badge>{interventions?.length ?? 0}</Badge>
+        </div>
+        {interventions === undefined ? (
+          <Loading label="Loading interventions…" />
+        ) : interventions.length === 0 ? (
+          <div className="mt-2">
+            <EmptyNote>No interventions have been raised from this decision yet.</EmptyNote>
+          </div>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {interventions.map((i) => (
+              <li key={i._id}>
+                <Link
+                  href={`/interventions/${i._id}`}
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-100 p-2 hover:bg-zinc-50"
+                >
+                  <span className="font-medium text-zinc-900">
+                    {TYPE_LABEL[i.type] ?? i.type}
+                  </span>
+                  <InterventionStatusBadge status={i.status} />
+                  <span className="text-xs text-zinc-500">
+                    created {formatTimestamp(i.createdAt)}
+                  </span>
+                  <span className="ml-auto text-xs text-zinc-500 underline underline-offset-2">
+                    open intervention →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card className="border-zinc-300">
         <CardTitle>Snapshot integrity</CardTitle>

@@ -106,7 +106,7 @@ export const seedWorkspace = mutation({
 
     // Demo decision alternatives so the Decision Workspace has a comparison
     // ready out of the box (clearly [Demo]-labelled like the rest).
-    await ctx.db.insert('decisionAlternatives', {
+    const scheduleInspectionAlt = await ctx.db.insert('decisionAlternatives', {
       organisationId: args.organisationId,
       assetId: turbineA,
       name: '[Demo] Schedule vibration inspection',
@@ -193,6 +193,40 @@ export const seedWorkspace = mutation({
       timeRequirementDays: 10,
       uncertainties: ['[Demo] Slot may be reclaimed'],
       assumptions: ['[Demo] Crew roster confirmed'],
+      createdAt: now,
+      createdBy: userId,
+    });
+
+    // Demo decision + linked Inspect intervention so the Intervention Centre
+    // and the decision → intervention → inspection chain are ready to explore.
+    const demoDecisionId = await ctx.db.insert('decisions', {
+      organisationId: args.organisationId,
+      assetId: turbineA,
+      missionId,
+      disposition: 'Select',
+      selectedAlternativeId: scheduleInspectionAlt,
+      rationale:
+        '[Demo] Bearing vibration trend warrants a physical inspection inside the decision window; monitoring alone leaves the degradation path unverified.',
+      contextSnapshot: {
+        demo: true,
+        capturedAt: now,
+        capturedBy: userId,
+      },
+      actorId: userId,
+      decidedAt: now,
+      decisionEngineVersion: 'baseline-v0.1',
+      createdAt: now,
+      createdBy: userId,
+    });
+    await ctx.db.insert('interventions', {
+      organisationId: args.organisationId,
+      assetId: turbineA,
+      decisionId: demoDecisionId,
+      type: 'Inspect',
+      status: 'scheduled',
+      scheduledAt: now + 2 * 24 * 60 * 60 * 1000,
+      informationEffects:
+        '[Demo] Ultrasonic + vibration readings of the bearing housing will be published as inspection evidence.',
       createdAt: now,
       createdBy: userId,
     });

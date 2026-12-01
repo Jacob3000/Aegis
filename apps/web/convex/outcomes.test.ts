@@ -39,6 +39,7 @@ const outcomeArgs = {
   observedCondition: 'Stable after inspection',
   evaluationMethod: 'post-intervention review',
   outcomeQuality: 'high' as const,
+  consequenceMode: 'simulated' as const,
   recordedAt: 1_700_000_010_000,
 };
 
@@ -60,6 +61,7 @@ describe('outcomes', () => {
 
     const read = await alice.query(api.outcomes.get, { outcomeId });
     expect(read?.outcomeQuality).toBe('high');
+    expect(read?.consequenceMode).toBe('simulated');
 
     const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
     expect(audits.filter((a) => a.action === 'outcome.create')).toHaveLength(1);
@@ -74,6 +76,7 @@ describe('outcomes', () => {
       status: 'completed',
       scheduledAt: 1_700_000_001_000,
       completedAt: 1_700_000_001_500,
+      physicalEffects: 'Bearing cartridge replaced and aligned.',
     });
 
     const ok = await alice.mutation(api.outcomes.create, {

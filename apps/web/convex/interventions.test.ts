@@ -117,5 +117,183 @@ describe('interventions', () => {
     await expect(
       bob.query(api.interventions.listByDecision, { decisionId })
     ).rejects.toThrowError(/Not a member of this organisation/);
+    const bobOrganisationId = await bob.mutation(api.organizations.create, { name: 'Org B2' });
+    const bobCentre = await bob.query(api.interventions.centre, {
+      organisationId: bobOrganisationId,
+    });
+    expect(bobCentre.total).toBe(0);
+  });
+
+  it('moves through the audited status state machine (AEG-REQ-041)', async () => {
+    const { t, alice, assetId, decisionId } = await aliceDecision();
+    const interventionId = await alice.mutation(api.interventions.create, {
+      assetId,
+      decisionId,
+      type: 'Inspect',
+      status: 'requested',
+    });
+
+    const at = 1_700_000_001_000;
+    await alice.mutation(api.interventions.transition, {
+      interventionId,
+      status: 'scheduled',
+      at,
+      informationEffects: 'Crew slot booked for rope-access inspection.',
+    });
+    await alice.mutation(api.interventions.transition, {
+      interventionId,
+      status: 'in_progress',
+      at: at + 1_000,
+    });
+    await alice.mutation(api.interventions.transition, {
+      interventionId,
+      status: 'completed',
+      at: at + 2_000,
+      informationEffects: 'Bearing condition confirmed; inspection evidence recorded.',
+    });
+
+    const done = await alice.query(api.interventions.get, { interventionId });
+    expect(done?.status).toBe('completed');
+    expect(done?.startedAt).toBe(at + 1_000);
+    expect(done?.completedAt).toBe(at + 2_000);
+
+    await expect(
+      alice.mutation(api.interventions.transition, {
+        interventionId,
+        status: 'scheduled',
+        at: at + 3_000,
+      })
+    ).rejects.toThrowError(/Invalid transition/);
+
+    const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
+    expect(audits.filter((a) => a.action === 'intervention.transition')).toHaveLength(3);
+  });
+
+  it('reaches failed and rejects starting before the scheduled time', async () => {
+    const { alice, assetId, decisionId } = await aliceDecision();
+    const interventionId = await alice.mutation(api.interventions.create, {
+      assetId,
+      decisionId,
+      ...interventionArgs,
+      scheduledAt: 1_700_000_010_000,
+    });
+    await expect(
+      alice.mutation(api.interventions.transition, {
+        interventionId,
+        status: 'in_progress',
+        at: 1_700_000_005_000,
+      })
+    ).rejects.toThrowError(/must not be earlier than scheduledAt/);
+
+    await alice.mutation(api.interventions.transition, {
+      interventionId,
+      status: 'failed',
+      at: 1_700_000_020_000,
+      informationEffects: 'Crew transfer aborted by weather.',
+    });
+    const failed = await alice.query(api.interventions.get, { interventionId });
+    expect(failed?.status).toBe('failed');
+    await expect(
+      alice.mutation(api.interventions.transition, {
+        interventionId,
+        status: 'in_progress',
+        at: 1_700_000_030_000,
+      })
+    ).rejects.toThrowError(/Invalid transition/);
+  });
+
+  it('never lets monitoring or inspection carry physical effects (AEG-ACC-025/026)', async () => {
+    const { alice, assetId, decisionId } = await aliceDecision();
+    await expect(
+      alice.mutation(api.interventions.create, {
+        assetId,
+        decisionId,
+        type: 'Monitor',
+        status: 'completed',
+        startedAt: 1_700_000_001_000,
+        completedAt: 1_700_000_002_000,
+        physicalEffects: 'Condition improved.',
+      })
+    ).rejects.toThrowError(/monitoring and inspection never change physical condition/);
+
+    const inspectId = await alice.mutation(api.interventions.create, {
+      assetId,
+      decisionId,
+      type: 'Inspect',
+      status: 'in_progress',
+      startedAt: 1_700_000_001_000,
+    });
+    await expect(
+      alice.mutation(api.interventions.transition, {
+        interventionId: inspectId,
+        status: 'completed',
+        at: 1_700_000_002_000,
+        physicalEffects: 'Bearing replaced.',
+      })
+    ).rejects.toThrowError(/monitoring and inspection never change physical condition/);
+  });
+
+  it('requires physical effects when maintenance completes (AEG-ACC-027) and labels downtime (AEG-REQ-045)', async () => {
+    const { alice, assetId, decisionId } = await aliceDecision();
+    const maintenanceId = await alice.mutation(api.interventions.create, {
+      assetId,
+      decisionId,
+      type: 'Maintenance',
+      status: 'in_progress',
+      startedAt: 1_700_000_001_000,
+    });
+    await expect(
+      alice.mutation(api.interventions.transition, {
+        interventionId: maintenanceId,
+        status: 'completed',
+        at: 1_700_000_002_000,
+        downtimeDays: 1,
+        downtimeKind: 'actual',
+      })
+    ).rejects.toThrowError(/must record its physical effects/);
+
+    await alice.mutation(api.interventions.transition, {
+      interventionId: maintenanceId,
+      status: 'completed',
+      at: 1_700_000_002_000,
+      physicalEffects: 'Gearbox oil change and filter replacement completed.',
+      downtimeDays: 1,
+      downtimeKind: 'actual',
+    });
+    const done = await alice.query(api.interventions.get, { interventionId: maintenanceId });
+    expect(done?.physicalEffects).toMatch(/Gearbox oil change/);
+    expect(done?.downtimeKind).toBe('actual');
+
+    await expect(
+      alice.mutation(api.interventions.create, {
+        assetId,
+        decisionId,
+        type: 'Monitor',
+        status: 'scheduled',
+        scheduledAt: 1_700_000_001_000,
+        downtimeKind: 'actual',
+      })
+    ).rejects.toThrowError(/downtimeKind requires downtimeDays/);
+  });
+
+  it('lists the organisation centre with joins and disposition counts', async () => {
+    const { alice, bob, organisationId, assetId, decisionId } = await aliceDecision();
+    await alice.mutation(api.interventions.create, {
+      assetId,
+      decisionId,
+      ...interventionArgs,
+    });
+
+    const centre = await alice.query(api.interventions.centre, { organisationId });
+    expect(centre.total).toBe(1);
+    expect(centre.counts.scheduled).toBe(1);
+    expect(centre.interventions[0].assetName).toBe('Wind Turbine A');
+    expect(centre.interventions[0].decisionDisposition).toBe('Select');
+    expect(centre.interventions[0].inspectionCount).toBe(0);
+
+    await bob.mutation(api.organizations.create, { name: 'Org B' });
+    await expect(
+      bob.query(api.interventions.centre, { organisationId })
+    ).rejects.toThrowError(/Not a member of this organisation/);
   });
 });
