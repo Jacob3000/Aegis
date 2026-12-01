@@ -1,0 +1,16 @@
+{
+  "name": "@aegis/core",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Aegis deterministic domain core: domain types, simulation, estimation, prediction, reliability, decision, evaluation, experiments. No UI or infrastructure dependencies.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "~5.8.2",
+    "vitest": "^5.0.2"
+  }
+}
