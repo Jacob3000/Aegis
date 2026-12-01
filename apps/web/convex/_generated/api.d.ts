@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as assetExplorer from "../assetExplorer.js";
 import type * as assets from "../assets.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
@@ -36,6 +37,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  assetExplorer: typeof assetExplorer;
   assets: typeof assets;
   audit: typeof audit;
   auth: typeof auth;

@@ -9,6 +9,7 @@ import { api } from '../../convex/_generated/api';
 const NAV_ITEMS = [
   { href: '/', label: 'Centre' },
   { href: '/missions', label: 'Mission Centre' },
+  { href: '/assets', label: 'Asset Explorer' },
 ];
 
 function OrganisationBadge() {

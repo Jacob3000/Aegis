@@ -48,6 +48,22 @@ export function StatusBadge({ value }: { value: string }) {
   return <Badge tone={STATUS_TONE[value] ?? 'zinc'}>{value}</Badge>;
 }
 
+const EVIDENCE_TONE: Record<string, Tone> = {
+  fresh: 'green',
+  stale: 'amber',
+  missing: 'red',
+};
+
+const EVIDENCE_LABEL: Record<string, string> = {
+  fresh: 'Fresh evidence',
+  stale: 'Stale evidence',
+  missing: 'No evidence',
+};
+
+export function EvidenceBadge({ status }: { status: string }) {
+  return <Badge tone={EVIDENCE_TONE[status] ?? 'zinc'}>{EVIDENCE_LABEL[status] ?? status}</Badge>;
+}
+
 export function Card({
   children,
   className = '',
