@@ -147,4 +147,117 @@ export default defineSchema({
   })
     .index('by_org', ['organisationId'])
     .index('by_asset', ['assetId']),
+
+  estimatedStates: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    asOf: v.number(),
+    estimatedDegradation: v.number(),
+    condition: v.string(),
+    uncertaintyLower: v.optional(v.number()),
+    uncertaintyUpper: v.optional(v.number()),
+    confidenceLevel: v.optional(v.string()),
+    evidenceAgreement: v.optional(v.string()),
+    independentSourceCount: v.optional(v.number()),
+    informationGaps: v.optional(v.array(v.string())),
+    channelProvenance: v.optional(v.any()),
+    contributingEvidenceReferences: v.array(v.string()),
+    estimatorVersion: v.string(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId'])
+    .index('by_asset_asOf', ['assetId', 'asOf']),
+
+  predictions: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    createdAt: v.number(),
+    inputStateId: v.optional(v.id('estimatedStates')),
+    modelVersion: v.string(),
+    horizons: v.array(
+      v.object({
+        horizonDays: v.number(),
+        centralEstimate: v.union(v.number(), v.literal('Unknown')),
+        lowerBound: v.optional(v.number()),
+        upperBound: v.optional(v.number()),
+        predictedCondition: v.string(),
+      })
+    ),
+    uncertaintyDrivers: v.optional(v.array(v.string())),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId']),
+
+  decisions: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    missionId: v.optional(v.id('missions')),
+    disposition: v.union(
+      v.literal('Select'),
+      v.literal('Defer'),
+      v.literal('RequestInformation'),
+      v.literal('Escalate')
+    ),
+    selectedAlternativeId: v.optional(v.string()),
+    rationale: v.string(),
+    contextSnapshot: v.any(),
+    actorId: v.string(),
+    decidedAt: v.number(),
+    decisionEngineVersion: v.string(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId']),
+
+  interventions: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    decisionId: v.id('decisions'),
+    type: v.union(v.literal('Monitor'), v.literal('Inspect'), v.literal('InformationGathering'), v.literal('Maintenance')),
+    status: v.union(
+      v.literal('requested'),
+      v.literal('scheduled'),
+      v.literal('in_progress'),
+      v.literal('completed'),
+      v.literal('cancelled')
+    ),
+    scheduledAt: v.optional(v.number()),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    physicalEffects: v.optional(v.string()),
+    informationEffects: v.optional(v.string()),
+    cost: v.optional(v.number()),
+    downtimeDays: v.optional(v.number()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId'])
+    .index('by_decision', ['decisionId']),
+
+  outcomes: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    decisionId: v.id('decisions'),
+    interventionId: v.optional(v.id('interventions')),
+    observationWindowStart: v.number(),
+    observationWindowEnd: v.number(),
+    observedCondition: v.string(),
+    failureEvents: v.optional(v.array(v.string())),
+    maintenanceEvents: v.optional(v.array(v.string())),
+    cost: v.optional(v.number()),
+    downtimeDays: v.optional(v.number()),
+    evaluationMethod: v.string(),
+    outcomeQuality: v.union(v.literal('high'), v.literal('medium'), v.literal('low')),
+    recordedAt: v.number(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_asset', ['assetId'])
+    .index('by_decision', ['decisionId']),
 });

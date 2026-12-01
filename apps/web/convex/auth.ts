@@ -49,3 +49,15 @@ export async function requireAssetAccess(
   const { userId } = await requireMembership(ctx, asset.organisationId);
   return { userId, asset };
 }
+
+export async function requireDecisionAccess(
+  ctx: QueryCtx | MutationCtx,
+  decisionId: Id<'decisions'>
+): Promise<{ userId: string; decision: Doc<'decisions'> }> {
+  const decision = await ctx.db.get(decisionId);
+  if (!decision) {
+    throw new Error('Decision not found');
+  }
+  const { userId } = await requireMembership(ctx, decision.organisationId);
+  return { userId, decision };
+}
