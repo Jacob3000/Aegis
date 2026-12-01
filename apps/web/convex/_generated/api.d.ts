@@ -28,6 +28,7 @@ import type * as observations from "../observations.js";
 import type * as organizations from "../organizations.js";
 import type * as outcomes from "../outcomes.js";
 import type * as predictions from "../predictions.js";
+import type * as reasoning from "../reasoning.js";
 import type * as sensors from "../sensors.js";
 import type * as validation from "../validation.js";
 import type * as workspace from "../workspace.js";
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   organizations: typeof organizations;
   outcomes: typeof outcomes;
   predictions: typeof predictions;
+  reasoning: typeof reasoning;
   sensors: typeof sensors;
   validation: typeof validation;
   workspace: typeof workspace;

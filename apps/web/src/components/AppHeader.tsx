@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: '/missions', label: 'Mission Centre' },
   { href: '/assets', label: 'Asset Explorer' },
   { href: '/evidence', label: 'Evidence' },
+  { href: '/reasoning', label: 'Reasoning' },
 ];
 
 function OrganisationBadge() {
@@ -39,7 +40,7 @@ export default function AppHeader() {
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Aegis
         </Link>
-        <nav className="flex items-center gap-1" aria-label="Primary">
+        <nav className="flex flex-wrap items-center gap-1" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
