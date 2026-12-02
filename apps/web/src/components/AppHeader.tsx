@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/decisions', label: 'Decisions' },
   { href: '/interventions', label: 'Interventions' },
   { href: '/outcomes', label: 'Outcomes' },
+  { href: '/research', label: 'Research' },
 ];
 
 function OrganisationBadge() {

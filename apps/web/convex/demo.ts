@@ -299,6 +299,28 @@ export const seedWorkspace = mutation({
       createdBy: userId,
     });
 
+    // A ready [Demo] experiment so the Research workspace has a matched
+    // group to run out of the box (AEG-REQ-051; limitations recorded
+    // up front per AEG-REQ-056).
+    await ctx.db.insert('experiments', {
+      organisationId: args.organisationId,
+      name: '[Demo] Baseline vs reactive vs threshold',
+      objective:
+        'Demo experiment: run baseline, reactive and threshold policies on identical seeds to compare decision counts and failure timing under equivalent conditions (AEG-REQ-054).',
+      scenarioVersion: 'scenario-v0.1',
+      seedSet: [7, 13],
+      policyVersions: ['aegis-baseline-v0.1', 'reactive-v0.1', 'threshold-v0.1'],
+      modelVersions: ['estimator-baseline-v0.1'],
+      configuration: { maxDays: 60 },
+      limitations: [
+        '[Demo] Simulation-only comparison on two seeds — illustrative, not statistically powered',
+        '[Demo] Sample size too small for superiority claims (AEG-ACC-035)',
+      ],
+      status: 'ready',
+      createdAt: now,
+      createdBy: userId,
+    });
+
     await recordAudit(ctx, args.organisationId, userId, 'demo.seedWorkspace', missionId);
     return missionId;
   },

@@ -1,4 +1,4 @@
-import { QueryCtx, MutationCtx } from './_generated/server';
+import { QueryCtx, MutationCtx, ActionCtx } from './_generated/server';
 import { Id, Doc } from './_generated/dataModel';
 
 /**
@@ -7,7 +7,13 @@ import { Id, Doc } from './_generated/dataModel';
  * organisation membership (SYSTEM_ARCHITECTURE.md §2).
  */
 
-export async function requireUserIdentity(ctx: QueryCtx | MutationCtx): Promise<{ userId: string }> {
+/** Contexts that carry auth (queries, mutations and actions). */
+export type AuthCtx = QueryCtx | MutationCtx | ActionCtx;
+
+/** Contexts that additionally carry db — required by membership lookups. */
+export type DbAuthCtx = QueryCtx | MutationCtx;
+
+export async function requireUserIdentity(ctx: AuthCtx): Promise<{ userId: string }> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) {
     throw new Error('Not authenticated');
@@ -16,7 +22,7 @@ export async function requireUserIdentity(ctx: QueryCtx | MutationCtx): Promise<
 }
 
 export async function requireMembership(
-  ctx: QueryCtx | MutationCtx,
+  ctx: DbAuthCtx,
   organisationId: Id<'organisations'>
 ): Promise<{ userId: string; role: 'admin' | 'engineer' | 'operator' | 'decision_owner' | 'researcher' | 'viewer' }> {
   const { userId } = await requireUserIdentity(ctx);

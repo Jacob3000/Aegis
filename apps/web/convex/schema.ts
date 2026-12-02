@@ -377,6 +377,8 @@ export default defineSchema({
     policyVersions: v.array(v.string()),
     modelVersions: v.array(v.string()),
     configuration: v.any(),
+    // AEG-REQ-056: limitations travel with the experiment configuration.
+    limitations: v.optional(v.array(v.string())),
     status: v.union(
       v.literal('draft'),
       v.literal('ready'),

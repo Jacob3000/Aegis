@@ -26,12 +26,32 @@ export const create = mutation({
     const experiment = await ctx.db.get(args.experimentId);
     if (!experiment) throw new Error('Experiment not found');
     const { userId } = await requireMembership(ctx, experiment.organisationId);
+    // AEG-ACC-034: archived experiments accept no further runs.
+    if (experiment.status === 'archived') {
+      throw new Error('Archived experiments are immutable — no further runs (AEG-ACC-034)');
+    }
     requireFiniteNumber(args.seed, 'seed');
     if (!Number.isInteger(args.seed)) throw new Error('seed must be an integer');
     if (!experiment.seedSet.includes(args.seed)) {
       throw new Error('seed must belong to the experiment seedSet');
     }
     requireNonEmptyString(args.policyVersion, 'policyVersion', 100);
+    // AEG-REQ-054/ACC-033: runs must come from the experiment's configured
+    // policy set so comparisons stay under equivalent conditions.
+    if (!experiment.policyVersions.includes(args.policyVersion)) {
+      throw new Error(
+        'policyVersion must be one of the experiment policyVersions (AEG-REQ-054)'
+      );
+    }
+    const existing = await ctx.db
+      .query('experimentRuns')
+      .withIndex('by_experiment', (q) => q.eq('experimentId', args.experimentId))
+      .collect();
+    if (existing.some((r) => r.seed === args.seed && r.policyVersion === args.policyVersion)) {
+      throw new Error(
+        'a run for this seed and policy already exists — runs are immutable, create a new experiment to re-run (AEG-REQ-053)'
+      );
+    }
     requireNonEmptyString(args.configurationHash, 'configurationHash', 200);
     requirePositiveTimestamp(args.completedAt, 'completedAt');
     const now = Date.now();

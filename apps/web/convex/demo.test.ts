@@ -40,6 +40,13 @@ describe('demo.seedWorkspace', () => {
 
     const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
     expect(audits.filter((a) => a.action === 'demo.seedWorkspace')).toHaveLength(1);
+
+    const experiments = await alice.query(api.experiments.listByOrg, { organisationId });
+    expect(experiments).toHaveLength(1);
+    expect(experiments[0].name).toMatch(/^\[Demo\]/);
+    expect(experiments[0].status).toBe('ready');
+    expect(experiments[0].seedSet).toEqual([7, 13]);
+    expect(experiments[0].limitations).toHaveLength(2);
   });
 
   it('refuses to seed a workspace that already has data', async () => {
