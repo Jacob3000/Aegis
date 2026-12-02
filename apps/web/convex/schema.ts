@@ -332,13 +332,41 @@ export default defineSchema({
     outcomeQuality: v.union(v.literal('high'), v.literal('medium'), v.literal('low')),
     // AEG-REQ-045: physical consequences are labelled simulated or actual.
     consequenceMode: v.optional(v.union(v.literal('simulated'), v.literal('actual'))),
+    // AEG-REQ-048/ACC-030: baseline comparison is an estimate, never an
+    // observed fact — isEstimate is pinned to true by the schema.
+    counterfactual: v.optional(
+      v.object({
+        label: v.string(),
+        estimatedOutcome: v.string(),
+        method: v.string(),
+        isEstimate: v.literal(true),
+      })
+    ),
+    // AEG-REQ-050: evaluation limitations are preserved with the method.
+    limitations: v.optional(v.array(v.string())),
+    // AEG-REQ-049: prediction accuracy is assessed separately from outcome
+    // quality and decision quality.
+    predictionComparison: v.optional(
+      v.object({
+        predictionSummary: v.string(),
+        observedSummary: v.string(),
+        accuracy: v.union(
+          v.literal('better-than-predicted'),
+          v.literal('as-predicted'),
+          v.literal('worse-than-predicted'),
+          v.literal('not-assessable')
+        ),
+        notes: v.optional(v.string()),
+      })
+    ),
     recordedAt: v.number(),
     createdAt: v.number(),
     createdBy: v.string(),
   })
     .index('by_org', ['organisationId'])
     .index('by_asset', ['assetId'])
-    .index('by_decision', ['decisionId']),
+    .index('by_decision', ['decisionId'])
+    .index('by_intervention', ['interventionId']),
 
   experiments: defineTable({
     organisationId: v.id('organisations'),

@@ -231,6 +231,74 @@ export const seedWorkspace = mutation({
       createdBy: userId,
     });
 
+    // Demo outcome linked to the decision (AEG-REQ-046) with a counterfactual
+    // estimate, prediction comparison and limitations (AEG-REQ-048/049/050).
+    await ctx.db.insert('outcomes', {
+      organisationId: args.organisationId,
+      assetId: turbineA,
+      decisionId: demoDecisionId,
+      observationWindowStart: now - 7 * 24 * 60 * 60 * 1000,
+      observationWindowEnd: now,
+      observedCondition:
+        '[Demo] Bearing vibration trend held within the expected band through the window; no escalation required.',
+      failureEvents: [],
+      maintenanceEvents: ['[Demo] No physical maintenance performed in window'],
+      evaluationMethod: '[Demo] Post-window review against inspection schedule and sensor trend',
+      outcomeQuality: 'medium',
+      consequenceMode: 'simulated',
+      counterfactual: {
+        label: '[Demo] No-intervention baseline',
+        estimatedOutcome:
+          '[Demo] Estimated: vibration would have drifted 12% higher without the inspection decision',
+        method: '[Demo] Judgment-based estimate from the pre-decision trend (estimate, not observed)',
+        isEstimate: true,
+      },
+      limitations: [
+        '[Demo] Single observation window on one asset',
+        '[Demo] Counterfactual is an estimate, not a controlled comparison',
+      ],
+      predictionComparison: {
+        predictionSummary:
+          '[Demo] Frozen prediction: stable-to-early degradation within the 14-day window',
+        observedSummary: '[Demo] Observed: stable trend, no new evidence required',
+        accuracy: 'as-predicted',
+        notes: '[Demo] Prediction horizon fully covered by the observation window',
+      },
+      recordedAt: now,
+      createdAt: now,
+      createdBy: userId,
+    });
+
+    // A second executed intervention with no outcome yet, so the Outcome
+    // Centre shows an explicitly unresolved entry (AEG-ACC-031).
+    const demoDecisionB = await ctx.db.insert('decisions', {
+      organisationId: args.organisationId,
+      assetId: turbineB,
+      missionId,
+      disposition: 'Defer',
+      rationale:
+        '[Demo] Generator winding temperature trend warrants monitoring only within this window.',
+      contextSnapshot: { demo: true, capturedAt: now, capturedBy: userId },
+      actorId: userId,
+      decidedAt: now - 6 * 24 * 60 * 60 * 1000,
+      decisionEngineVersion: 'baseline-v0.1',
+      createdAt: now - 6 * 24 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+    await ctx.db.insert('interventions', {
+      organisationId: args.organisationId,
+      assetId: turbineB,
+      decisionId: demoDecisionB,
+      type: 'Monitor',
+      status: 'completed',
+      scheduledAt: now - 5 * 24 * 60 * 60 * 1000,
+      startedAt: now - 5 * 24 * 60 * 60 * 1000,
+      completedAt: now - 4 * 24 * 60 * 60 * 1000,
+      informationEffects: '[Demo] Continuous monitoring completed; no physical change.',
+      createdAt: now - 6 * 24 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+
     await recordAudit(ctx, args.organisationId, userId, 'demo.seedWorkspace', missionId);
     return missionId;
   },

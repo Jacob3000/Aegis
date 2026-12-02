@@ -205,6 +205,7 @@ function AnalysisCard({
 function DecisionRecordClient({ decisionId }: { decisionId: Id<'decisions'> }) {
   const decision = useQuery(api.decisions.get, { decisionId });
   const interventions = useQuery(api.interventions.listByDecision, { decisionId });
+  const outcomes = useQuery(api.outcomes.listByDecision, { decisionId });
 
   if (decision === undefined) return <Loading label="Loading decision record…" />;
   if (decision === null) {
@@ -507,6 +508,50 @@ function DecisionRecordClient({ decisionId }: { decisionId: Id<'decisions'> }) {
                   </span>
                   <span className="ml-auto text-xs text-zinc-500 underline underline-offset-2">
                     open intervention →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card>
+        <div className="flex items-center gap-2">
+          <CardTitle>Outcomes from this decision (AEG-REQ-046)</CardTitle>
+          <Badge>{outcomes?.length ?? 0}</Badge>
+        </div>
+        {outcomes === undefined ? (
+          <Loading label="Loading outcomes…" />
+        ) : outcomes.length === 0 ? (
+          <div className="mt-2">
+            <EmptyNote>
+              No outcome recorded yet — stays explicitly unresolved until one is (AEG-ACC-031).
+            </EmptyNote>
+          </div>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {outcomes.map((o) => (
+              <li key={o._id}>
+                <Link
+                  href={`/outcomes/${o._id}`}
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-100 p-2 hover:bg-zinc-50"
+                >
+                  <Badge
+                    tone={
+                      o.outcomeQuality === 'high'
+                        ? 'green'
+                        : o.outcomeQuality === 'medium'
+                          ? 'amber'
+                          : 'red'
+                    }
+                  >
+                    {o.outcomeQuality}
+                  </Badge>
+                  {o.counterfactual && <Badge tone="amber">estimate</Badge>}
+                  <span className="max-w-md truncate text-zinc-900">{o.observedCondition}</span>
+                  <span className="ml-auto text-xs text-zinc-500 underline underline-offset-2">
+                    open outcome →
                   </span>
                 </Link>
               </li>

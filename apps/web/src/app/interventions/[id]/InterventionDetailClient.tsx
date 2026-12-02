@@ -13,6 +13,7 @@ import {
   TYPE_LABEL,
 } from '@/components/InterventionControls';
 import { Card, CardTitle, Loading, EmptyNote, Badge, Tone } from '@/components/ui';
+import OutcomeForm from '@/components/OutcomeForm';
 import { formatTimestamp } from '@/lib/format';
 
 const DISPOSITION_TONE: Record<string, Tone> = {
@@ -625,6 +626,17 @@ function InterventionDetailClient({ interventionId }: { interventionId: Id<'inte
           </ul>
         )}
       </Card>
+
+      {(intervention.status === 'completed' || intervention.status === 'failed') && (
+        <div key={`outcome-form-${reload}`}>
+          <OutcomeForm
+            fixedAssetId={intervention.assetId}
+            fixedDecisionId={intervention.decisionId}
+            fixedInterventionId={intervention._id}
+            onSaved={() => setReload((r) => r + 1)}
+          />
+        </div>
+      )}
 
       <Card>
         <div className="flex items-center gap-2">
