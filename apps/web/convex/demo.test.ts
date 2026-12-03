@@ -47,6 +47,22 @@ describe('demo.seedWorkspace', () => {
     expect(experiments[0].status).toBe('ready');
     expect(experiments[0].seedSet).toEqual([7, 13]);
     expect(experiments[0].limitations).toHaveLength(2);
+
+    // Learning workspace: datasets by role, pending + deployed models,
+    // advisory feedback (AEG-REQ-057..062, AEG-ACC-038).
+    const centre = await alice.query(api.modelVersions.centre, { organisationId });
+    expect(centre.datasets).toHaveLength(2);
+    expect(centre.datasets.map((d) => d.dataRole).sort()).toEqual(['operational', 'training']);
+    expect(centre.models).toHaveLength(2);
+    expect(centre.models.filter((m) => m.approvalStatus === 'pending')).toHaveLength(1);
+    expect(centre.models.filter((m) => m.deploymentStatus === 'deployed')).toHaveLength(1);
+    expect(centre.stats.feedback).toBe(1);
+    const feedback = await alice.query(api.modelFeedback.listByModel, {
+      modelVersionId: centre.models.find((m) => m.evaluationStatus === 'passed')!._id,
+    });
+    expect(feedback).toHaveLength(1);
+    expect(feedback[0].isGroundTruth).toBe(false);
+    expect(feedback[0].rationale).toMatch(/^\[Demo\]/);
   });
 
   it('refuses to seed a workspace that already has data', async () => {

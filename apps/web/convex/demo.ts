@@ -321,6 +321,87 @@ export const seedWorkspace = mutation({
       createdBy: userId,
     });
 
+    // Learning workspace: one training dataset, one operational dataset, a
+    // pending model (evaluate → approve → deploy flow ready to walk) and an
+    // approved+deployed model of the same family (rollback target), plus one
+    // piece of advisory expert feedback (AEG-REQ-057..062, AEG-ACC-038).
+    const demoTrainSet = await ctx.db.insert('datasetVersions', {
+      organisationId: args.organisationId,
+      name: '[Demo] Bearing labels (training)',
+      sourceRecords: ['[Demo] obs-1', '[Demo] obs-2', '[Demo] obs-3'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition:
+        '[Demo] Degradation stage: Healthy|Early|Moderate|Severe|Critical',
+      dataRole: 'training',
+      split: { timeSplit: { trainUntilDay: 60, testFromDay: 61 } },
+      qualityReport: { missingValues: 0, duplicateRecords: 0 },
+      createdAt: now,
+      createdBy: userId,
+    });
+    await ctx.db.insert('datasetVersions', {
+      organisationId: args.organisationId,
+      name: '[Demo] Recent operations (operational)',
+      sourceRecords: ['[Demo] ops-1', '[Demo] ops-2'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: '[Demo] Operational window labels for drift checking',
+      dataRole: 'operational',
+      createdAt: now,
+      createdBy: userId,
+    });
+    await ctx.db.insert('modelVersions', {
+      organisationId: args.organisationId,
+      modelType: 'gradient_boosting_regressor',
+      target: 'degradation_at_horizon',
+      trainingDatasetVersionId: demoTrainSet,
+      featureSchemaVersion: 'features-v1',
+      trainingConfig: { learningRate: 0.05, maxDepth: 6 },
+      metrics: { mae: 0.041, r2: 0.89 },
+      calibrationReport: { binnedReliability: 'acceptable' },
+      evaluationStatus: 'not_evaluated',
+      approvalStatus: 'pending',
+      deploymentStatus: 'not_deployed',
+      createdAt: now - 3 * 24 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+    const demoDeployedModel = await ctx.db.insert('modelVersions', {
+      organisationId: args.organisationId,
+      modelType: 'gradient_boosting_regressor',
+      target: 'degradation_at_horizon',
+      trainingDatasetVersionId: demoTrainSet,
+      featureSchemaVersion: 'features-v1',
+      trainingConfig: { learningRate: 0.08, maxDepth: 5 },
+      metrics: { mae: 0.047, r2: 0.87 },
+      calibrationReport: { binnedReliability: 'acceptable' },
+      driftReport: { psi: 0.05, status: 'stable' },
+      failureCases: ['[Demo] Under-predicts rapid degradation after day 40'],
+      evaluationStatus: 'passed',
+      evaluationGates: [
+        { name: 'mae', comparator: 'lte', threshold: 0.05, actual: 0.047, passed: true },
+        { name: 'r2', comparator: 'gte', threshold: 0.85, actual: 0.87, passed: true },
+      ],
+      evaluatedAt: now - 2 * 24 * 60 * 60 * 1000,
+      approvalStatus: 'approved',
+      approvalDecidedAt: now - 2 * 24 * 60 * 60 * 1000,
+      approvalDecidedBy: userId,
+      deploymentStatus: 'deployed',
+      deployedAt: now - 24 * 60 * 60 * 1000,
+      deployedBy: userId,
+      createdAt: now - 4 * 24 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+    await ctx.db.insert('modelFeedback', {
+      organisationId: args.organisationId,
+      modelVersionId: demoDeployedModel,
+      expertId: userId,
+      expertRole: 'admin',
+      category: 'disagreement',
+      rationale:
+        '[Demo] The deployed model under-predicts degradation after the inspection window closes — observed on the turbineB monitoring record.',
+      isGroundTruth: false,
+      createdAt: now - 12 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+
     await recordAudit(ctx, args.organisationId, userId, 'demo.seedWorkspace', missionId);
     return missionId;
   },

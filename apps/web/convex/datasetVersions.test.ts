@@ -23,6 +23,7 @@ const datasetArgs = {
   sourceRecords: ['obs-1', 'obs-2', 'obs-3'],
   schemaVersion: 'dataset-schema-v1',
   labelDefinition: 'Degradation stage at end of observation window: Healthy|Early|Moderate|Severe|Critical',
+  dataRole: 'training' as const,
   inclusionCriteria: 'Assets with complete sensor coverage',
   exclusionCriteria: 'GroundTruth simulation records',
   split: { timeSplit: { trainUntilDay: 60, testFromDay: 61 } },
@@ -46,12 +47,40 @@ describe('datasetVersions (immutable snapshots)', () => {
     expect(first).toEqual(second);
     expect(first?.labelDefinition).toContain('Degradation stage');
     expect(first?.sourceRecords).toHaveLength(3);
+    // AEG-REQ-060: data role is recorded explicitly.
+    expect(first?.dataRole).toBe('training');
 
     const list = await alice.query(api.datasetVersions.listByOrg, { organisationId });
     expect(list).toHaveLength(1);
 
     const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
     expect(audits.filter((a) => a.action === 'datasetVersion.create')).toHaveLength(1);
+  });
+
+  it('distinguishes training, validation, test and operational roles (AEG-REQ-060)', async () => {
+    const { alice, organisationId } = await aliceOrg();
+    const roles = ['training', 'validation', 'test', 'operational'] as const;
+    for (const [i, dataRole] of roles.entries()) {
+      const id = await alice.mutation(api.datasetVersions.create, {
+        organisationId,
+        ...datasetArgs,
+        name: `Set ${dataRole}`,
+        dataRole,
+      });
+      const read = await alice.query(api.datasetVersions.get, { datasetVersionId: id });
+      expect(read?.dataRole).toBe(roles[i]);
+    }
+    // The validator requires the role — omitting it is rejected. Cast only
+    // to prove the runtime validator rejects the missing field.
+    const { dataRole: _omitted, ...withoutRole } = datasetArgs;
+    void _omitted;
+    await expect(
+      alice.mutation(api.datasetVersions.create, {
+        organisationId,
+        ...withoutRole,
+        dataRole: undefined as unknown as 'training',
+      })
+    ).rejects.toThrowError();
   });
 
   it('requires an explicit label definition and non-empty source records (invariant §3.12)', async () => {

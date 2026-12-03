@@ -16,6 +16,13 @@ export const create = mutation({
     sourceRecords: v.array(v.string()),
     schemaVersion: v.string(),
     labelDefinition: v.string(),
+    // AEG-REQ-060: every dataset declares which role it plays.
+    dataRole: v.union(
+      v.literal('training'),
+      v.literal('validation'),
+      v.literal('test'),
+      v.literal('operational')
+    ),
     inclusionCriteria: v.optional(v.string()),
     exclusionCriteria: v.optional(v.string()),
     split: v.optional(v.any()),
@@ -36,6 +43,7 @@ export const create = mutation({
       sourceRecords: args.sourceRecords,
       schemaVersion: args.schemaVersion,
       labelDefinition: args.labelDefinition,
+      dataRole: args.dataRole,
       inclusionCriteria: args.inclusionCriteria,
       exclusionCriteria: args.exclusionCriteria,
       split: args.split,

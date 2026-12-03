@@ -415,6 +415,14 @@ export default defineSchema({
     sourceRecords: v.array(v.string()),
     schemaVersion: v.string(),
     labelDefinition: v.string(),
+    // AEG-REQ-060: training, validation, test and operational data are
+    // explicitly distinguished — never mixed silently.
+    dataRole: v.union(
+      v.literal('training'),
+      v.literal('validation'),
+      v.literal('test'),
+      v.literal('operational')
+    ),
     inclusionCriteria: v.optional(v.string()),
     exclusionCriteria: v.optional(v.string()),
     split: v.optional(v.any()),
@@ -433,14 +441,75 @@ export default defineSchema({
     trainingConfig: v.optional(v.any()),
     metrics: v.optional(v.any()),
     calibrationReport: v.optional(v.any()),
+    // AEG-REQ-058: drift and failure cases tracked alongside metrics and
+    // calibration; AEG-REQ-061/ACC-036: promotion walks evaluation → approval.
+    driftReport: v.optional(v.any()),
+    failureCases: v.optional(v.array(v.string())),
+    evaluationStatus: v.union(
+      v.literal('not_evaluated'),
+      v.literal('passed'),
+      v.literal('failed')
+    ),
+    evaluationGates: v.optional(
+      v.array(
+        v.object({
+          name: v.string(),
+          comparator: v.union(v.literal('gte'), v.literal('lte')),
+          threshold: v.number(),
+          actual: v.number(),
+          passed: v.boolean(),
+        })
+      )
+    ),
+    evaluatedAt: v.optional(v.number()),
     approvalStatus: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
+    approvalDecidedAt: v.optional(v.number()),
+    approvalDecidedBy: v.optional(v.string()),
     deploymentStatus: v.union(
       v.literal('not_deployed'),
       v.literal('deployed'),
       v.literal('retired')
     ),
+    deployedAt: v.optional(v.number()),
+    deployedBy: v.optional(v.string()),
+    retiredAt: v.optional(v.number()),
+    retiredBy: v.optional(v.string()),
+    // Rollback lineage (AEG-REQ-062): set when this version replaced or was
+    // replaced by another through an explicit rollback action.
+    rollbackOfModelVersionId: v.optional(v.id('modelVersions')),
     createdAt: v.number(),
     createdBy: v.string(),
   })
     .index('by_org', ['organisationId']),
+
+  // AEG-REQ-059: expert feedback with provenance and rationale.
+  // AEG-ACC-038: isGroundTruth is pinned to false — feedback is advisory
+  // and never automatically becomes ground truth.
+  modelFeedback: defineTable({
+    organisationId: v.id('organisations'),
+    modelVersionId: v.id('modelVersions'),
+    predictionId: v.optional(v.id('predictions')),
+    expertId: v.string(),
+    expertRole: v.string(),
+    category: v.union(
+      v.literal('disagreement'),
+      v.literal('context'),
+      v.literal('label_correction'),
+      v.literal('other')
+    ),
+    rationale: v.string(),
+    isGroundTruth: v.literal(false),
+    disposition: v.optional(
+      v.object({
+        status: v.union(v.literal('accepted'), v.literal('rejected')),
+        by: v.string(),
+        at: v.number(),
+        note: v.optional(v.string()),
+      })
+    ),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_model', ['modelVersionId']),
 });

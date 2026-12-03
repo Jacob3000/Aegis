@@ -25,6 +25,7 @@ import type * as experiments from "../experiments.js";
 import type * as inspections from "../inspections.js";
 import type * as interventions from "../interventions.js";
 import type * as missions from "../missions.js";
+import type * as modelFeedback from "../modelFeedback.js";
 import type * as modelVersions from "../modelVersions.js";
 import type * as observations from "../observations.js";
 import type * as organizations from "../organizations.js";
@@ -60,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   inspections: typeof inspections;
   interventions: typeof interventions;
   missions: typeof missions;
+  modelFeedback: typeof modelFeedback;
   modelVersions: typeof modelVersions;
   observations: typeof observations;
   organizations: typeof organizations;
