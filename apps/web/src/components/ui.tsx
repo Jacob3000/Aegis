@@ -1,12 +1,12 @@
 import { ReactNode } from 'react';
 
 const TONES = {
-  zinc: 'border-zinc-300 bg-zinc-100 text-zinc-700',
-  red: 'border-red-200 bg-red-50 text-red-700',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800',
-  green: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  blue: 'border-sky-200 bg-sky-50 text-sky-700',
-  purple: 'border-violet-200 bg-violet-50 text-violet-700',
+  zinc: 'border-zinc-300/70 bg-zinc-100/80 text-zinc-700',
+  red: 'border-red-300/60 bg-red-500/10 text-red-700',
+  amber: 'border-amber-300/60 bg-amber-500/10 text-amber-800',
+  green: 'border-emerald-300/60 bg-emerald-500/10 text-emerald-700',
+  blue: 'border-sky-300/60 bg-sky-500/10 text-sky-700',
+  purple: 'border-violet-300/60 bg-violet-500/10 text-violet-700',
 } as const;
 
 export type Tone = keyof typeof TONES;
@@ -34,7 +34,7 @@ const STATUS_TONE: Record<string, Tone> = {
 export function Badge({ children, tone = 'zinc' }: { children: ReactNode; tone?: Tone }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}
+      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider ${TONES[tone]}`}
     >
       {children}
     </span>
@@ -73,19 +73,28 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-lg border border-zinc-200 bg-white p-5 shadow-sm ${className}`}>
+    <section className={`aegis-panel relative overflow-hidden p-5 ${className}`}>
       {children}
     </section>
   );
 }
 
 export function CardTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-sm font-semibold tracking-wide text-zinc-900">{children}</h2>;
+  return (
+    <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-700">
+      <span aria-hidden className="h-1.5 w-1.5 shrink-0 bg-cyan-400/80" />
+      {children}
+    </h2>
+  );
 }
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
-    <p className="py-8 text-sm text-zinc-500" role="status">
+    <p
+      className="flex items-center gap-2 py-8 font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-500"
+      role="status"
+    >
+      <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
       {label}
     </p>
   );
@@ -93,12 +102,15 @@ export function Loading({ label = 'Loading…' }: { label?: string }) {
 
 export function ErrorNote({ message }: { message: string }) {
   return (
-    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+    <p
+      className="rounded-md border border-red-300/60 bg-red-500/10 px-3 py-2 text-sm text-red-700"
+      role="alert"
+    >
       {message}
     </p>
   );
 }
 
 export function EmptyNote({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-zinc-500">{children}</p>;
+  return <p className="text-sm leading-6 text-zinc-500">{children}</p>;
 }

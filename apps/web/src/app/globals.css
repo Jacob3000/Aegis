@@ -1,26 +1,224 @@
 @import "tailwindcss";
 
+/*
+ * Dark mission-control theme.
+ *
+ * The product was originally built on Tailwind's light zinc scale. Rather than
+ * leave hundreds of screens half-themed, the scale is remapped to dark surfaces
+ * so existing semantic usage (zinc-50 = page, zinc-900 = strong ink) stays
+ * coherent. Accents are deliberately narrow: cyan for system/interactive,
+ * amber for attention, red for risk, emerald for verified.
+ */
+@theme {
+  --color-zinc-50: #05080c;
+  --color-zinc-100: #101923;
+  --color-zinc-200: #1a2836;
+  --color-zinc-300: #2a4052;
+  --color-zinc-400: #5d7285;
+  --color-zinc-500: #7f95a8;
+  --color-zinc-600: #9ab0c2;
+  --color-zinc-700: #b7c9d9;
+  --color-zinc-800: #d2e2ef;
+  --color-zinc-900: #e8f2fb;
+  --color-zinc-950: #f5faff;
+
+  --color-red-50: #2a0e13;
+  --color-red-100: #3a131a;
+  --color-red-200: #5c1e28;
+  --color-red-300: #7d2937;
+  --color-red-400: #b23a4c;
+  --color-red-500: #ff6b7a;
+  --color-red-600: #ff8b97;
+  --color-red-700: #ffaeb7;
+  --color-red-800: #ffd0d5;
+  --color-red-900: #ffe7ea;
+
+  --color-amber-50: #2b1d07;
+  --color-amber-100: #3a280a;
+  --color-amber-200: #5c3f10;
+  --color-amber-300: #7d5615;
+  --color-amber-400: #b07a1f;
+  --color-amber-500: #f5b942;
+  --color-amber-600: #f7c96a;
+  --color-amber-700: #fadd9d;
+  --color-amber-800: #fcecc7;
+  --color-amber-900: #fef7e6;
+
+  --color-emerald-50: #08241a;
+  --color-emerald-100: #0b3124;
+  --color-emerald-200: #104a35;
+  --color-emerald-300: #166349;
+  --color-emerald-400: #1f8f68;
+  --color-emerald-500: #3ddc97;
+  --color-emerald-600: #6fe8b4;
+  --color-emerald-700: #a6f2d0;
+  --color-emerald-800: #d0f8e7;
+  --color-emerald-900: #e9fdf3;
+
+  --color-sky-50: #071f2b;
+  --color-sky-100: #0a2a3a;
+  --color-sky-200: #0f4158;
+  --color-sky-300: #155a77;
+  --color-sky-400: #1f9ac7;
+  --color-sky-500: #38c7f0;
+  --color-sky-600: #70d8f5;
+  --color-sky-700: #a8e7fa;
+  --color-sky-800: #d3f4fd;
+  --color-sky-900: #ecfbff;
+
+  --color-violet-50: #1d1530;
+  --color-violet-100: #281d42;
+  --color-violet-200: #3d2d63;
+  --color-violet-300: #533d84;
+  --color-violet-400: #7c5cc4;
+  --color-violet-500: #a78bfa;
+  --color-violet-600: #c4b5fd;
+  --color-violet-700: #ddd6fe;
+  --color-violet-800: #ede9fe;
+  --color-violet-900: #f6f3ff;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #05080c;
+  --foreground: #c7d7e5;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--background);
 }
 
 body {
-  background: var(--background);
+  min-height: 100dvh;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -12%, rgba(53, 214, 232, 0.11), transparent 62%),
+    linear-gradient(rgba(103, 232, 249, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 232, 249, 0.028) 1px, transparent 1px);
+  background-size: auto, 56px 56px, 56px 56px;
+  background-attachment: fixed;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: rgba(53, 214, 232, 0.3);
+  color: #f5faff;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(103, 232, 249, 0.7);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background-color: rgba(5, 8, 12, 0.55);
+  color: var(--foreground);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #5d7285;
+}
+
+* {
+  scrollbar-color: #2a4052 #05080c;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #05080c;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a4052;
+  border: 2px solid #05080c;
+  border-radius: 999px;
+}
+
+/* Panels used by the light-theme components. */
+.bg-white {
+  background-color: #0a1017;
+}
+
+/* Primary actions were zinc-900/white; remap to the system accent. */
+.bg-zinc-900 {
+  background-color: #35d6e8;
+}
+
+.bg-zinc-900.text-white {
+  color: #041017;
+}
+
+.hover\:bg-zinc-700:hover {
+  background-color: #67e8f9;
+}
+
+/* Approval action keeps a green fill with readable white text. */
+.bg-emerald-700 {
+  background-color: #0e7a5a;
+}
+
+.hover\:bg-emerald-600:hover {
+  background-color: #12946c;
+}
+
+@layer components {
+  .aegis-panel {
+    border: 1px solid #1a2836;
+    border-radius: 0.5rem;
+    background:
+      linear-gradient(180deg, rgba(16, 25, 35, 0.92), rgba(9, 14, 20, 0.92));
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.03),
+      inset 0 1px 0 rgba(103, 232, 249, 0.045);
+  }
+
+  .aegis-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: #67e8f9;
+  }
+
+  .aegis-label {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: #7f95a8;
+  }
+
+  .aegis-title {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: #e8f2fb;
+  }
+
+  .aegis-grid-glow {
+    background-image:
+      radial-gradient(ellipse 70% 55% at 18% 0%, rgba(53, 214, 232, 0.12), transparent 58%),
+      radial-gradient(ellipse 45% 40% at 95% 18%, rgba(167, 139, 250, 0.08), transparent 62%);
+  }
 }

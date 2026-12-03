@@ -128,6 +128,27 @@ function formatMetricRecord(record: unknown): string {
     .join(' · ');
 }
 
+function LearningStat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+}) {
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <p className="aegis-label">{label}</p>
+        <span aria-hidden className="h-1 w-8 bg-gradient-to-r from-cyan-400/80 to-transparent" />
+      </div>
+      <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-zinc-950">{value}</p>
+      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500">{hint}</p>
+    </Card>
+  );
+}
+
 /**
  * Learning Centre (PRD §3.11, AEG-REQ-057/060): model versions with
  * evaluation/approval/deployment status, datasets grouped by explicit
@@ -424,51 +445,44 @@ function LearningCentre() {
   return (
     <div className="space-y-6" key={reload}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Learning Workspace</h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          Model versions, governed datasets, reproducible training runs and expert
-          feedback — promotion walks evaluation gates → approval → explicit
-          deployment (AEG-REQ-061, AEG-ACC-036/039); datasets declare training,
-          validation, test or operational role (AEG-REQ-060) and carry a Stage 6
-          manifest checksum.
+        <p className="aegis-kicker">Model lifecycle // governed learning</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950">
+          Learning Workspace
+        </h1>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-zinc-600">
+          Model versions, governed datasets, reproducible training runs and expert feedback —
+          promotion walks evaluation gates → approval → explicit deployment (AEG-REQ-061,
+          AEG-ACC-036/039); datasets declare training, validation, test or operational role
+          (AEG-REQ-060) and carry a Stage 6 manifest checksum.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Models</p>
-          <p className="mt-1 text-3xl font-semibold">{centre.stats.models}</p>
-          <p className="text-xs text-zinc-500">
-            {centre.stats.pendingApproval} pending · {centre.stats.approved} approved
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Deployed</p>
-          <p className="mt-1 text-3xl font-semibold">{centre.stats.deployed}</p>
-          <p className="text-xs text-zinc-500">
-            {centre.stats.evaluationPassed} passed gates
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Datasets</p>
-          <p className="mt-1 text-3xl font-semibold">{centre.stats.datasets}</p>
-          <p className="text-xs text-zinc-500">
-            {centre.stats.datasetsByRole.training}tr / {centre.stats.datasetsByRole.validation}va /{' '}
-            {centre.stats.datasetsByRole.test}te / {centre.stats.datasetsByRole.operational}op
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Expert feedback</p>
-          <p className="mt-1 text-3xl font-semibold">{centre.stats.feedback}</p>
-          <p className="text-xs text-zinc-500">{centre.stats.feedbackOpen} awaiting review</p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Training runs</p>
-          <p className="mt-1 text-3xl font-semibold">{centre.stats.trainingRuns}</p>
-          <p className="text-xs text-zinc-500">
-            {centre.stats.trainingRunsCompleted} completed · {centre.stats.trainingRunsDraft} draft
-          </p>
-        </Card>
+        <LearningStat
+          label="Models"
+          value={centre.stats.models}
+          hint={`${centre.stats.pendingApproval} pending / ${centre.stats.approved} approved`}
+        />
+        <LearningStat
+          label="Deployed"
+          value={centre.stats.deployed}
+          hint={`${centre.stats.evaluationPassed} passed gates`}
+        />
+        <LearningStat
+          label="Datasets"
+          value={centre.stats.datasets}
+          hint={`${centre.stats.datasetsByRole.training}tr / ${centre.stats.datasetsByRole.validation}va / ${centre.stats.datasetsByRole.test}te / ${centre.stats.datasetsByRole.operational}op`}
+        />
+        <LearningStat
+          label="Expert feedback"
+          value={centre.stats.feedback}
+          hint={`${centre.stats.feedbackOpen} awaiting review`}
+        />
+        <LearningStat
+          label="Training runs"
+          value={centre.stats.trainingRuns}
+          hint={`${centre.stats.trainingRunsCompleted} completed / ${centre.stats.trainingRunsDraft} draft`}
+        />
       </div>
 
       {error && (
@@ -1167,7 +1181,7 @@ export default function LearningPage() {
   return (
     <DataBoundary>
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <LearningCentre />
       </main>
     </DataBoundary>

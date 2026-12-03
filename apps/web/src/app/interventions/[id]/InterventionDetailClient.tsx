@@ -690,7 +690,7 @@ export default function InterventionDetail({ interventionId }: { interventionId:
   return (
     <DataBoundary>
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <InterventionDetailClient interventionId={interventionId} />
       </main>
     </DataBoundary>

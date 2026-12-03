@@ -23,17 +23,20 @@ function AttentionPanel({
     );
   }
   return (
-    <Card className="border-amber-200">
+    <Card className="border-amber-300/60">
       <div className="flex items-center gap-2">
         <CardTitle>Requires attention</CardTitle>
         <Badge tone="amber">{attention.length} open</Badge>
       </div>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 divide-y divide-zinc-100">
         {attention.map((item) => (
-          <li key={`${item.id}-${item.message}`} className="flex items-start gap-2 text-sm">
+          <li key={`${item.id}-${item.message}`} className="flex items-start gap-2 py-2 text-sm">
             <Badge tone={item.severity === 'high' ? 'red' : 'amber'}>{item.severity}</Badge>
             {item.href ? (
-              <Link href={item.href} className="text-zinc-800 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950">
+              <Link
+                href={item.href}
+                className="text-zinc-800 underline decoration-zinc-300 underline-offset-2 transition-colors hover:text-cyan-300"
+              >
                 {item.message}
               </Link>
             ) : (
@@ -49,9 +52,14 @@ function AttentionPanel({
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Card>
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <p className="aegis-label">{label}</p>
+        <span aria-hidden className="h-1 w-8 bg-gradient-to-r from-cyan-400/80 to-transparent" />
+      </div>
+      <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-zinc-950">{value}</p>
+      {hint && (
+        <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500">{hint}</p>
+      )}
     </Card>
   );
 }
@@ -75,7 +83,7 @@ export default function CentreDashboard() {
         <EmptyNote>Aegis data is isolated per organisation.</EmptyNote>
         <Link
           href="/onboarding"
-          className="mt-3 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+          className="mt-3 inline-block rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
         >
           Set up organisation
         </Link>
@@ -102,20 +110,30 @@ export default function CentreDashboard() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardTitle>Organisation context</CardTitle>
-        <p className="mt-1 text-sm text-zinc-700">
-          Active organisation: <span className="font-semibold">{organisation.name}</span>
-          {summary && (
-            <>
-              {' '}
-              — your role: <span className="font-semibold">{summary.role}</span>
-            </>
-          )}
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">
-          All workspace data below is scoped to this organisation. Demo or simulation records are
-          always labelled [Demo] with source type Simulation.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <CardTitle>Organisation context</CardTitle>
+            <p className="mt-3 text-sm text-zinc-700">
+              Active organisation:{' '}
+              <span className="font-mono font-semibold text-zinc-950">{organisation.name}</span>
+              {summary && (
+                <>
+                  {' '}
+                  <span className="text-zinc-400">/</span> role:{' '}
+                  <span className="font-mono text-cyan-300">{summary.role}</span>
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-zinc-500">
+              All workspace data below is scoped to this organisation. Demo or simulation records
+              are always labelled [Demo] with source type Simulation.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 border border-zinc-200 bg-zinc-100/60 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-500">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(53,214,232,0.8)]" />
+            Tenant isolated
+          </div>
+        </div>
       </Card>
 
       {summary === undefined ? (
@@ -137,13 +155,13 @@ export default function CentreDashboard() {
                   type="button"
                   onClick={onSeed}
                   disabled={seeding}
-                  className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+                  className="rounded bg-zinc-900 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-white hover:bg-zinc-700 disabled:opacity-50"
                 >
                   {seeding ? 'Loading demo…' : 'Load demo workspace'}
                 </button>
                 <Link
                   href="/missions"
-                  className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100"
+                  className="rounded border border-zinc-300 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 hover:border-cyan-400/40 hover:bg-zinc-100 hover:text-cyan-200"
                 >
                   Open Mission Centre
                 </Link>
@@ -183,7 +201,10 @@ export default function CentreDashboard() {
           <Card>
             <div className="flex items-center justify-between">
               <CardTitle>Recent missions</CardTitle>
-              <Link href="/missions" className="text-sm font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-950">
+              <Link
+                href="/missions"
+                className="font-mono text-[10px] font-medium uppercase tracking-wider text-cyan-300/80 underline underline-offset-4 hover:text-cyan-200"
+              >
                 Open Mission Centre
               </Link>
             </div>

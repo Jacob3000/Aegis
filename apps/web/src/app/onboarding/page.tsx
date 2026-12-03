@@ -49,8 +49,11 @@ export default function OnboardingPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
-      <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-semibold">Organisation context</h1>
+      <div className="aegis-panel w-full max-w-md p-8">
+        <p className="aegis-kicker">Tenant setup</p>
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-zinc-950">
+          Organisation context
+        </h1>
         <p className="mt-1 text-sm text-zinc-600">
           Aegis data is isolated per organisation. Create yours to continue.
         </p>
@@ -72,7 +75,7 @@ export default function OnboardingPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+            className="w-full rounded bg-zinc-900 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-white hover:bg-zinc-700 disabled:opacity-50"
           >
             {submitting ? 'Creating…' : 'Create organisation'}
           </button>

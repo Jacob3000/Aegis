@@ -129,7 +129,7 @@ export default function DecisionsPage() {
   return (
     <DataBoundary>
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <DecisionCentre />
       </main>
     </DataBoundary>

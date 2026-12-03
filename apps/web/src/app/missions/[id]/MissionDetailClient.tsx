@@ -359,7 +359,7 @@ export default function MissionDetailClient({ missionId }: { missionId: Id<'miss
   return (
     <>
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <DataBoundary>
           <MissionDetail missionId={missionId} />
         </DataBoundary>

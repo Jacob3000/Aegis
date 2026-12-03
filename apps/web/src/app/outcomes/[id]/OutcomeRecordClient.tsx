@@ -341,7 +341,7 @@ export default function OutcomeRecord({ outcomeId }: { outcomeId: Id<'outcomes'>
   return (
     <DataBoundary>
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <OutcomeRecordClient outcomeId={outcomeId} />
       </main>
     </DataBoundary>

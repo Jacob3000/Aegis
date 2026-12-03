@@ -32,9 +32,9 @@ export default function ShadowMonitoring({
   const comparison = summary.comparison;
 
   return (
-    <div className="rounded-md bg-zinc-50 p-2 text-xs">
+    <div className="rounded border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="uppercase tracking-wide text-zinc-500">Shadow monitoring</span>
+        <span className="uppercase tracking-[0.14em] text-zinc-500">Shadow monitoring</span>
         {candidate && <Badge tone="green">{candidate.count} observed</Badge>}
         {summary.pendingOutcomes > 0 && (
           <Badge tone="amber">{summary.pendingOutcomes} awaiting outcome</Badge>
