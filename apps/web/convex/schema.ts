@@ -214,6 +214,33 @@ export default defineSchema({
       })
     ),
     uncertaintyDrivers: v.optional(v.array(v.string())),
+    // Stage 7 governed inference: predictions produced by an approved,
+    // deployed model carry the model version and provenance, plus the
+    // uncertainty that the decision layer must surface (AI_ML_LEARNING_SPEC §6).
+    modelVersionId: v.optional(v.id('modelVersions')),
+    target: v.optional(v.string()),
+    provenance: v.optional(
+      v.object({
+        modelId: v.string(),
+        modelVersion: v.string(),
+        modelType: v.string(),
+        target: v.string(),
+        featureSchemaVersion: v.string(),
+        source: v.union(v.literal('registry'), v.literal('local'), v.literal('simulation')),
+        trainingRunId: v.optional(v.string()),
+        trainingDatasetChecksum: v.optional(v.string()),
+        artefactChecksum: v.optional(v.string()),
+      })
+    ),
+    uncertainty: v.optional(
+      v.object({
+        kind: v.union(v.literal('point'), v.literal('distribution')),
+        stdDev: v.optional(v.number()),
+        interval: v.optional(
+          v.object({ lower: v.number(), upper: v.number(), level: v.number() })
+        ),
+      })
+    ),
     createdBy: v.string(),
   })
     .index('by_org', ['organisationId'])
@@ -427,10 +454,128 @@ export default defineSchema({
     exclusionCriteria: v.optional(v.string()),
     split: v.optional(v.any()),
     qualityReport: v.optional(v.any()),
+    // Stage 6 dataset manifest (DATA_STRATEGY §4/§7): explicit source domain,
+    // lineage, feature schema, row count and a content checksum over the
+    // immutable snapshot. Optional for records created before Stage 6.
+    manifest: v.optional(
+      v.object({
+        sourceDomain: v.union(
+          v.literal('Operational'),
+          v.literal('Simulation'),
+          v.literal('Research')
+        ),
+        sourceVersions: v.array(v.string()),
+        featureSchema: v.array(v.string()),
+        rowCount: v.number(),
+        generationMethod: v.string(),
+        generatedAt: v.number(),
+        checksum: v.string(),
+        split: v.optional(v.any()),
+        limitations: v.optional(v.array(v.string())),
+      })
+    ),
     createdAt: v.number(),
     createdBy: v.string(),
   })
     .index('by_org', ['organisationId']),
+
+  // Stage 6 data-quality review (DATA_STRATEGY §4): append-only evidence that
+  // a dataset was checked for schema, missingness, duplicates, units, leakage
+  // and label validity. No update/delete path exists.
+  datasetQualityReviews: defineTable({
+    organisationId: v.id('organisations'),
+    datasetVersionId: v.id('datasetVersions'),
+    checks: v.array(
+      v.object({
+        kind: v.union(
+          v.literal('schema'),
+          v.literal('missingness'),
+          v.literal('duplicates'),
+          v.literal('unit_range'),
+          v.literal('leakage'),
+          v.literal('label')
+        ),
+        status: v.union(v.literal('pass'), v.literal('warn'), v.literal('fail')),
+        detail: v.string(),
+      })
+    ),
+    status: v.union(v.literal('pass'), v.literal('warn'), v.literal('fail')),
+    notes: v.optional(v.string()),
+    reviewerId: v.string(),
+    reviewedAt: v.number(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_dataset', ['datasetVersionId']),
+
+  // Stage 6 label review (DATA_STRATEGY §6): proposed label changes are
+  // reviewed explicitly and never auto-accepted as ground truth.
+  labelReviews: defineTable({
+    organisationId: v.id('organisations'),
+    datasetVersionId: v.id('datasetVersions'),
+    recordRef: v.string(),
+    previousLabel: v.optional(v.string()),
+    proposedLabel: v.string(),
+    status: v.union(v.literal('pending'), v.literal('confirmed'), v.literal('rejected')),
+    confidence: v.number(),
+    rationale: v.string(),
+    reviewerId: v.string(),
+    decisionNote: v.optional(v.string()),
+    decidedAt: v.optional(v.number()),
+    decidedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_dataset', ['datasetVersionId']),
+
+  // Stage 6 offline training-run metadata (AI_ML_LEARNING_SPEC §5). A run
+  // records every input needed to reproduce it. Completing a run records
+  // results only — it never promotes, approves or deploys a model (Stage 6
+  // acceptance: no automatic production promotion).
+  trainingRuns: defineTable({
+    organisationId: v.id('organisations'),
+    name: v.string(),
+    modelType: v.string(),
+    targetDefinition: v.string(),
+    trainingDatasetVersionId: v.id('datasetVersions'),
+    validationDatasetVersionId: v.optional(v.id('datasetVersions')),
+    testDatasetVersionId: v.optional(v.id('datasetVersions')),
+    datasetChecksums: v.array(v.string()),
+    featureSchemaVersion: v.string(),
+    splitStrategy: v.any(),
+    seed: v.number(),
+    codeVersion: v.string(),
+    hyperparameters: v.any(),
+    libraryVersions: v.array(v.string()),
+    limitations: v.array(v.string()),
+    status: v.union(v.literal('draft'), v.literal('completed'), v.literal('failed')),
+    failureReason: v.optional(v.string()),
+    metrics: v.optional(v.any()),
+    baselineComparison: v.optional(
+      v.object({
+        name: v.string(),
+        metrics: v.any(),
+      })
+    ),
+    subgroupMetrics: v.optional(v.any()),
+    calibrationReport: v.optional(v.any()),
+    artefact: v.optional(
+      v.object({
+        location: v.string(),
+        checksum: v.string(),
+        byteSize: v.optional(v.number()),
+      })
+    ),
+    failureCases: v.optional(v.array(v.string())),
+    reproducibilityHash: v.string(),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_training_dataset', ['trainingDatasetVersionId']),
 
   modelVersions: defineTable({
     organisationId: v.id('organisations'),
@@ -485,6 +630,61 @@ export default defineSchema({
   // AEG-REQ-059: expert feedback with provenance and rationale.
   // AEG-ACC-038: isGroundTruth is pinned to false — feedback is advisory
   // and never automatically becomes ground truth.
+  // AEG-REQ-062 / AI_ML_LEARNING_SPEC §8: shadow evaluations observe a
+  // candidate model on live assets without writing to `predictions`, so no
+  // decision can consume them. Outcomes are recorded once and compared to
+  // the incumbent for monitoring and rollback evidence.
+  shadowEvaluations: defineTable({
+    organisationId: v.id('organisations'),
+    assetId: v.id('assets'),
+    candidateModelVersionId: v.id('modelVersions'),
+    incumbentModelVersionId: v.optional(v.id('modelVersions')),
+    target: v.string(),
+    horizon: v.object({
+      value: v.number(),
+      unit: v.union(v.literal('hours'), v.literal('days'), v.literal('cycles')),
+    }),
+    predicted: v.union(
+      v.object({ kind: v.literal('point'), value: v.number() }),
+      v.object({ kind: v.literal('distribution'), mean: v.number(), stdDev: v.number() })
+    ),
+    interval: v.optional(
+      v.object({ lower: v.number(), upper: v.number(), level: v.number() })
+    ),
+    provenance: v.object({
+      modelId: v.string(),
+      modelVersion: v.string(),
+      modelType: v.string(),
+      target: v.string(),
+      featureSchemaVersion: v.string(),
+      source: v.union(v.literal('registry'), v.literal('local'), v.literal('simulation')),
+      trainingRunId: v.optional(v.string()),
+      trainingDatasetChecksum: v.optional(v.string()),
+      artefactChecksum: v.optional(v.string()),
+    }),
+    limitations: v.array(v.string()),
+    inferredAt: v.number(),
+    status: v.union(v.literal('pending_outcome'), v.literal('observed')),
+    observation: v.optional(
+      v.object({
+        value: v.number(),
+        observedAt: v.number(),
+        error: v.number(),
+        absoluteError: v.number(),
+        intervalCovered: v.optional(v.boolean()),
+        leadTime: v.number(),
+        recordedAt: v.number(),
+        recordedBy: v.string(),
+      })
+    ),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_model', ['candidateModelVersionId'])
+    .index('by_asset', ['assetId'])
+    .index('by_org_status', ['organisationId', 'status']),
+
   modelFeedback: defineTable({
     organisationId: v.id('organisations'),
     modelVersionId: v.id('modelVersions'),

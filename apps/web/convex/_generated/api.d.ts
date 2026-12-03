@@ -12,6 +12,7 @@ import type * as assetExplorer from "../assetExplorer.js";
 import type * as assets from "../assets.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
+import type * as datasetReviews from "../datasetReviews.js";
 import type * as datasetVersions from "../datasetVersions.js";
 import type * as decisionWorkspace from "../decisionWorkspace.js";
 import type * as decisions from "../decisions.js";
@@ -34,6 +35,8 @@ import type * as predictions from "../predictions.js";
 import type * as reasoning from "../reasoning.js";
 import type * as reasoningInputs from "../reasoningInputs.js";
 import type * as sensors from "../sensors.js";
+import type * as shadowEvaluations from "../shadowEvaluations.js";
+import type * as trainingRuns from "../trainingRuns.js";
 import type * as validation from "../validation.js";
 import type * as workspace from "../workspace.js";
 
@@ -48,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   audit: typeof audit;
   auth: typeof auth;
+  datasetReviews: typeof datasetReviews;
   datasetVersions: typeof datasetVersions;
   decisionWorkspace: typeof decisionWorkspace;
   decisions: typeof decisions;
@@ -70,6 +74,8 @@ declare const fullApi: ApiFromModules<{
   reasoning: typeof reasoning;
   reasoningInputs: typeof reasoningInputs;
   sensors: typeof sensors;
+  shadowEvaluations: typeof shadowEvaluations;
+  trainingRuns: typeof trainingRuns;
   validation: typeof validation;
   workspace: typeof workspace;
 }>;

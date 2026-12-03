@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect } from 'vitest';
 import { api } from './_generated/api';
 import * as datasetVersionsModule from './datasetVersions';
+import { buildDatasetManifest } from '../../../packages/core/src/learning/manifest';
 import schema from './schema';
 import { modules } from './test.setup';
 
@@ -81,6 +82,45 @@ describe('datasetVersions (immutable snapshots)', () => {
         dataRole: undefined as unknown as 'training',
       })
     ).rejects.toThrowError();
+  });
+
+  it('honours a pinned manifest generatedAt so offline checksums match (pipeline parity)', async () => {
+    const { alice, organisationId } = await aliceOrg();
+    const generatedAt = 1_700_000_000_000;
+    const manifest = {
+      sourceDomain: 'Simulation' as const,
+      sourceVersions: ['sim-v1'],
+      featureSchema: ['asset_id', 'degradation_now'],
+      rowCount: 3,
+      generationMethod: 'deterministic-simulation-v1',
+      generatedAt,
+      splitStrategy: { kind: 'asset' as const, groupBy: 'asset_id', description: 'whole asset holdout' },
+      limitations: ['Simulation data is not real-world validation.'],
+    };
+    const expected = buildDatasetManifest({
+      name: datasetArgs.name,
+      dataRole: 'training',
+      schemaVersion: datasetArgs.schemaVersion,
+      labelDefinition: datasetArgs.labelDefinition,
+      sourceRecords: datasetArgs.sourceRecords,
+      sourceDomain: manifest.sourceDomain,
+      sourceVersions: manifest.sourceVersions,
+      featureSchema: manifest.featureSchema,
+      rowCount: manifest.rowCount,
+      generationMethod: manifest.generationMethod,
+      generatedAt,
+      split: manifest.splitStrategy,
+      limitations: manifest.limitations,
+    });
+
+    const datasetVersionId = await alice.mutation(api.datasetVersions.create, {
+      organisationId,
+      ...datasetArgs,
+      manifest,
+    });
+    const stored = await alice.query(api.datasetVersions.get, { datasetVersionId });
+    expect(stored?.manifest?.generatedAt).toBe(generatedAt);
+    expect(stored?.manifest?.checksum).toBe(expected.checksum);
   });
 
   it('requires an explicit label definition and non-empty source records (invariant §3.12)', async () => {

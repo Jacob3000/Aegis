@@ -331,6 +331,18 @@ export const centre = query({
       .query('modelFeedback')
       .withIndex('by_org', (q) => q.eq('organisationId', organisationId))
       .collect();
+    const qualityReviews = await ctx.db
+      .query('datasetQualityReviews')
+      .withIndex('by_org', (q) => q.eq('organisationId', organisationId))
+      .collect();
+    const labelReviews = await ctx.db
+      .query('labelReviews')
+      .withIndex('by_org', (q) => q.eq('organisationId', organisationId))
+      .collect();
+    const trainingRuns = await ctx.db
+      .query('trainingRuns')
+      .withIndex('by_org', (q) => q.eq('organisationId', organisationId))
+      .collect();
 
     const datasetById = new Map(datasets.map((d) => [d._id, d]));
     const feedbackByModel = new Map<string, number>();
@@ -338,11 +350,49 @@ export const centre = query({
       feedbackByModel.set(f.modelVersionId, (feedbackByModel.get(f.modelVersionId) ?? 0) + 1);
     }
 
+    const latestQuality = new Map<string, { status: 'pass' | 'warn' | 'fail'; at: number }>();
+    for (const review of qualityReviews) {
+      const current = latestQuality.get(review.datasetVersionId);
+      if (!current || review.reviewedAt >= current.at) {
+        latestQuality.set(review.datasetVersionId, {
+          status: review.status,
+          at: review.reviewedAt,
+        });
+      }
+    }
+    const pendingLabels = new Map<string, number>();
+    for (const review of labelReviews) {
+      if (review.status === 'pending') {
+        pendingLabels.set(
+          review.datasetVersionId,
+          (pendingLabels.get(review.datasetVersionId) ?? 0) + 1
+        );
+      }
+    }
+    const runsByDataset = new Map<string, { total: number; completed: number }>();
+    for (const run of trainingRuns) {
+      const entry = runsByDataset.get(run.trainingDatasetVersionId) ?? {
+        total: 0,
+        completed: 0,
+      };
+      entry.total += 1;
+      if (run.status === 'completed') entry.completed += 1;
+      runsByDataset.set(run.trainingDatasetVersionId, entry);
+    }
+
     const rows = models.map((m) => ({
       ...m,
       trainingDatasetName: datasetById.get(m.trainingDatasetVersionId)?.name ?? 'unknown dataset',
       trainingDatasetRole: datasetById.get(m.trainingDatasetVersionId)?.dataRole ?? null,
       feedbackCount: feedbackByModel.get(m._id) ?? 0,
+    }));
+
+    const datasetRows = datasets.map((d) => ({
+      ...d,
+      latestQualityStatus: latestQuality.get(d._id)?.status ?? null,
+      pendingLabelReviews: pendingLabels.get(d._id) ?? 0,
+      trainingRuns: runsByDataset.get(d._id)?.total ?? 0,
+      completedTrainingRuns: runsByDataset.get(d._id)?.completed ?? 0,
     }));
 
     const stats = {
@@ -360,8 +410,14 @@ export const centre = query({
       },
       feedback: feedback.length,
       feedbackOpen: feedback.filter((f) => f.disposition === undefined).length,
+      trainingRuns: trainingRuns.length,
+      trainingRunsCompleted: trainingRuns.filter((r) => r.status === 'completed').length,
+      trainingRunsDraft: trainingRuns.filter((r) => r.status === 'draft').length,
+      datasetsQualityPassed: datasetRows.filter((d) => d.latestQualityStatus === 'pass').length,
+      datasetsQualityFailed: datasetRows.filter((d) => d.latestQualityStatus === 'fail').length,
+      labelReviewsPending: labelReviews.filter((r) => r.status === 'pending').length,
     };
 
-    return { models: rows, datasets, stats };
+    return { models: rows, datasets: datasetRows, stats };
   },
 });

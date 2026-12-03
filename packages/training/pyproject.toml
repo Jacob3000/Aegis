@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-training"
+version = "0.1.0"
+description = "Aegis offline dataset generation and reproducible training evaluation (Stage 6)"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+test = []
+
+[project.scripts]
+aegis-training = "aegis_training.cli:main"
+
+[tool.setuptools]
+packages = ["aegis_training"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

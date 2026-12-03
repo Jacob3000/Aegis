@@ -2,6 +2,10 @@ import { mutation } from './_generated/server';
 import { v } from 'convex/values';
 import { requireMembership } from './auth';
 import { recordAudit } from './audit';
+import { buildDatasetManifest } from '../../../packages/core/src/learning/manifest';
+import { computeReproducibilityHash } from '../../../packages/core/src/learning/trainingRun';
+import type { SplitStrategy, TrainingRunConfig } from '../../../packages/core/src/learning/types';
+import type { Id } from './_generated/dataModel';
 
 /**
  * One-click demo workspace (Stage 5 acceptance: demo/simulation data is
@@ -325,16 +329,94 @@ export const seedWorkspace = mutation({
     // pending model (evaluate → approve → deploy flow ready to walk) and an
     // approved+deployed model of the same family (rollback target), plus one
     // piece of advisory expert feedback (AEG-REQ-057..062, AEG-ACC-038).
+    const demoLabelDefinition =
+      '[Demo] Degradation stage: Healthy|Early|Moderate|Severe|Critical';
+    const demoSourceVersions = ['[Demo] simulation-v0.1', '[Demo] estimator-v0.3'];
+    const demoFeatureSchema = ['vibration', 'temperature', 'load', 'speed'];
+    const demoSplit: SplitStrategy = {
+      kind: 'asset',
+      groupBy: 'assetId',
+      description: '[Demo] Hold out complete assets so correlated reads never cross the split',
+    };
+    const demoTrainManifest = buildDatasetManifest({
+      name: '[Demo] Bearing labels (training)',
+      dataRole: 'training',
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: demoLabelDefinition,
+      sourceRecords: ['[Demo] obs-1', '[Demo] obs-2', '[Demo] obs-3'],
+      sourceDomain: 'Simulation',
+      sourceVersions: demoSourceVersions,
+      featureSchema: demoFeatureSchema,
+      rowCount: 3,
+      generationMethod: '[Demo] export-simulation-window',
+      generatedAt: now,
+      split: demoSplit,
+      limitations: ['[Demo] Simulation-only data — not real operational validation'],
+    });
+    const demoValidationManifest = buildDatasetManifest({
+      name: '[Demo] Bearing labels (validation)',
+      dataRole: 'validation',
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: demoLabelDefinition,
+      sourceRecords: ['[Demo] obs-4', '[Demo] obs-5'],
+      sourceDomain: 'Simulation',
+      sourceVersions: demoSourceVersions,
+      featureSchema: demoFeatureSchema,
+      rowCount: 2,
+      generationMethod: '[Demo] export-simulation-window',
+      generatedAt: now,
+      split: demoSplit,
+      limitations: ['[Demo] Simulation-only data — not real operational validation'],
+    });
+    const demoTestManifest = buildDatasetManifest({
+      name: '[Demo] Bearing labels (test)',
+      dataRole: 'test',
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: demoLabelDefinition,
+      sourceRecords: ['[Demo] obs-6', '[Demo] obs-7'],
+      sourceDomain: 'Simulation',
+      sourceVersions: demoSourceVersions,
+      featureSchema: demoFeatureSchema,
+      rowCount: 2,
+      generationMethod: '[Demo] export-simulation-window',
+      generatedAt: now,
+      split: demoSplit,
+      limitations: ['[Demo] Simulation-only data — not real operational validation'],
+    });
     const demoTrainSet = await ctx.db.insert('datasetVersions', {
       organisationId: args.organisationId,
       name: '[Demo] Bearing labels (training)',
       sourceRecords: ['[Demo] obs-1', '[Demo] obs-2', '[Demo] obs-3'],
       schemaVersion: 'dataset-schema-v1',
-      labelDefinition:
-        '[Demo] Degradation stage: Healthy|Early|Moderate|Severe|Critical',
+      labelDefinition: demoLabelDefinition,
       dataRole: 'training',
-      split: { timeSplit: { trainUntilDay: 60, testFromDay: 61 } },
+      split: demoSplit,
       qualityReport: { missingValues: 0, duplicateRecords: 0 },
+      manifest: demoTrainManifest,
+      createdAt: now,
+      createdBy: userId,
+    });
+    const demoValidationSet = await ctx.db.insert('datasetVersions', {
+      organisationId: args.organisationId,
+      name: '[Demo] Bearing labels (validation)',
+      sourceRecords: ['[Demo] obs-4', '[Demo] obs-5'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: demoLabelDefinition,
+      dataRole: 'validation',
+      split: demoSplit,
+      manifest: demoValidationManifest,
+      createdAt: now,
+      createdBy: userId,
+    });
+    const demoTestSet = await ctx.db.insert('datasetVersions', {
+      organisationId: args.organisationId,
+      name: '[Demo] Bearing labels (test)',
+      sourceRecords: ['[Demo] obs-6', '[Demo] obs-7'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: demoLabelDefinition,
+      dataRole: 'test',
+      split: demoSplit,
+      manifest: demoTestManifest,
       createdAt: now,
       createdBy: userId,
     });
@@ -348,7 +430,55 @@ export const seedWorkspace = mutation({
       createdAt: now,
       createdBy: userId,
     });
-    await ctx.db.insert('modelVersions', {
+    await ctx.db.insert('datasetQualityReviews', {
+      organisationId: args.organisationId,
+      datasetVersionId: demoTrainSet,
+      checks: [
+        { kind: 'schema', status: 'pass', detail: '[Demo] All required columns present' },
+        { kind: 'missingness', status: 'pass', detail: '[Demo] No missing values in label window' },
+        { kind: 'duplicates', status: 'pass', detail: '[Demo] No duplicate observation ids' },
+        { kind: 'leakage', status: 'pass', detail: '[Demo] Asset-level split verified' },
+        { kind: 'label', status: 'warn', detail: '[Demo] Labels are simulation-derived' },
+      ],
+      status: 'warn',
+      notes: '[Demo] Simulation labels — review before being treated as operational truth',
+      reviewerId: userId,
+      reviewedAt: now,
+      createdAt: now,
+      createdBy: userId,
+    });
+    // Stage 6 label review (AEG-ACC-038): a proposed relabel stays pending
+    // until an explicit decision — expert feedback is never auto-truth.
+    await ctx.db.insert('labelReviews', {
+      organisationId: args.organisationId,
+      datasetVersionId: demoTrainSet,
+      recordRef: '[Demo] obs-2',
+      previousLabel: 'Early',
+      proposedLabel: 'Moderate',
+      status: 'pending',
+      confidence: 0.8,
+      rationale: '[Demo] Inspection found pitting consistent with moderate wear',
+      reviewerId: userId,
+      createdAt: now,
+      createdBy: userId,
+    });
+    await ctx.db.insert('labelReviews', {
+      organisationId: args.organisationId,
+      datasetVersionId: demoTrainSet,
+      recordRef: '[Demo] obs-6',
+      previousLabel: 'Moderate',
+      proposedLabel: 'Severe',
+      status: 'confirmed',
+      confidence: 0.9,
+      rationale: '[Demo] Vibration signature and thermal trend confirm severe wear',
+      reviewerId: userId,
+      decisionNote: '[Demo] Cross-checked against inspection report',
+      decidedAt: now - 60 * 60 * 1000,
+      decidedBy: userId,
+      createdAt: now - 2 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+    const demoCandidateModel = await ctx.db.insert('modelVersions', {
       organisationId: args.organisationId,
       modelType: 'gradient_boosting_regressor',
       target: 'degradation_at_horizon',
@@ -401,6 +531,192 @@ export const seedWorkspace = mutation({
       createdAt: now - 12 * 60 * 60 * 1000,
       createdBy: userId,
     });
+
+    // Stage 6: a completed, reproducible training run with baseline
+    // comparison, subgroup metrics, calibration and artefact provenance.
+    // Completion is metadata only — it does not promote or deploy a model.
+    const demoRunConfig: TrainingRunConfig = {
+      name: '[Demo] Baseline vs gradient boosting',
+      modelType: 'gradient_boosting_regressor',
+      targetDefinition: '[Demo] Degradation stage at a 14-day horizon',
+      featureSchemaVersion: 'features-v1',
+      datasetChecksums: [
+        demoTrainManifest.checksum,
+        demoValidationManifest.checksum,
+        demoTestManifest.checksum,
+      ],
+      datasetRoles: ['training', 'validation', 'test'],
+      split: demoSplit,
+      seed: 7,
+      codeVersion: '[Demo] aegis-training-v0.1',
+      hyperparameters: { nEstimators: 120, maxDepth: 5, learningRate: 0.08 },
+      libraryVersions: ['aegis-core@0.0.1'],
+      limitations: [
+        '[Demo] Simulation-only data — no operational validation',
+        '[Demo] Small sample size; metrics are illustrative (AEG-ACC-035)',
+      ],
+    };
+    await ctx.db.insert('trainingRuns', {
+      organisationId: args.organisationId,
+      name: demoRunConfig.name,
+      modelType: demoRunConfig.modelType,
+      targetDefinition: demoRunConfig.targetDefinition,
+      trainingDatasetVersionId: demoTrainSet,
+      validationDatasetVersionId: demoValidationSet,
+      testDatasetVersionId: demoTestSet,
+      datasetChecksums: demoRunConfig.datasetChecksums,
+      featureSchemaVersion: demoRunConfig.featureSchemaVersion,
+      splitStrategy: demoSplit,
+      seed: demoRunConfig.seed,
+      codeVersion: demoRunConfig.codeVersion,
+      hyperparameters: demoRunConfig.hyperparameters,
+      libraryVersions: demoRunConfig.libraryVersions,
+      limitations: demoRunConfig.limitations,
+      status: 'completed',
+      metrics: { mae: 0.041, rmse: 0.062 },
+      baselineComparison: {
+        name: '[Demo] persistence',
+        metrics: { mae: 0.083, rmse: 0.104 },
+      },
+      subgroupMetrics: {
+        '[Demo] turbineA': { n: 2, mae: 0.035, rmse: 0.05, bias: 0.01 },
+        '[Demo] turbineB': { n: 2, mae: 0.047, rmse: 0.07, bias: -0.01 },
+      },
+      calibrationReport: {
+        bins: [{ lower: 0.8, upper: 0.9, count: 2, meanPredicted: 0.85, observedRate: 0.5 }],
+        brierScore: 0.12,
+        expectedCalibrationError: 0.08,
+      },
+      artefact: {
+        location: '[Demo] artefacts/baseline-v0.1/model.json',
+        checksum: '[Demo] fnv1a32:demoartefact',
+        byteSize: 2048,
+      },
+      failureCases: ['[Demo] Under-predicts rapid degradation after day 40'],
+      reproducibilityHash: computeReproducibilityHash(demoRunConfig),
+      completedAt: now - 6 * 60 * 60 * 1000,
+      createdAt: now - 8 * 60 * 60 * 1000,
+      createdBy: userId,
+    });
+
+    // Stage 7 shadow monitoring: the pending candidate and the deployed
+    // incumbent were observed on the same asset/time so their errors compare
+    // directly. Shadow rows never enter `predictions` and never drive action.
+    const shadowProvenance = (modelVersion: string) => ({
+      modelId: '[Demo] bearing-degradation',
+      modelVersion,
+      modelType: 'gradient_boosting_regressor',
+      target: 'degradation_at_horizon',
+      featureSchemaVersion: 'features-v1',
+      source: 'simulation' as const,
+      trainingRunId: '[Demo] run-1',
+      trainingDatasetChecksum: demoTrainManifest.checksum,
+      artefactChecksum: '[Demo] fnv1a32:demoartefact',
+    });
+    const observedAt1 = now - 5 * 60 * 60 * 1000;
+    const observedAt2 = now - 3 * 60 * 60 * 1000;
+    type ShadowSeedRow = {
+      candidateModelVersionId: Id<'modelVersions'>;
+      incumbentModelVersionId?: Id<'modelVersions'>;
+      predicted:
+        | { kind: 'point'; value: number }
+        | { kind: 'distribution'; mean: number; stdDev: number };
+      interval?: { lower: number; upper: number; level: number };
+      provenance: {
+        modelId: string;
+        modelVersion: string;
+        modelType: string;
+        target: string;
+        featureSchemaVersion: string;
+        source: 'simulation';
+        trainingRunId: string;
+        trainingDatasetChecksum: string;
+        artefactChecksum: string;
+      };
+      inferredAt: number;
+      observation: { value: number; observedAt: number } | null;
+    };
+    const shadowRows: ShadowSeedRow[] = [
+      {
+        candidateModelVersionId: demoCandidateModel,
+        incumbentModelVersionId: demoDeployedModel,
+        predicted: { kind: 'point' as const, value: 0.6 },
+        interval: { lower: 0.45, upper: 0.75, level: 0.95 },
+        provenance: shadowProvenance('[Demo] candidate-v0.2'),
+        inferredAt: observedAt1 - 24 * 60 * 60 * 1000,
+        observation: { value: 0.55, observedAt: observedAt1 },
+      },
+      {
+        candidateModelVersionId: demoCandidateModel,
+        incumbentModelVersionId: demoDeployedModel,
+        predicted: { kind: 'point' as const, value: 0.7 },
+        interval: { lower: 0.5, upper: 0.8, level: 0.95 },
+        provenance: shadowProvenance('[Demo] candidate-v0.2'),
+        inferredAt: observedAt2 - 24 * 60 * 60 * 1000,
+        observation: { value: 0.72, observedAt: observedAt2 },
+      },
+      {
+        candidateModelVersionId: demoCandidateModel,
+        incumbentModelVersionId: demoDeployedModel,
+        predicted: { kind: 'distribution' as const, mean: 0.65, stdDev: 0.06 },
+        interval: { lower: 0.5, upper: 0.8, level: 0.95 },
+        provenance: shadowProvenance('[Demo] candidate-v0.2'),
+        inferredAt: now - 60 * 60 * 1000,
+        observation: null,
+      },
+      {
+        candidateModelVersionId: demoDeployedModel,
+        predicted: { kind: 'point' as const, value: 0.8 },
+        provenance: shadowProvenance('[Demo] incumbent-v0.1'),
+        inferredAt: observedAt1 - 24 * 60 * 60 * 1000,
+        observation: { value: 0.55, observedAt: observedAt1 },
+      },
+      {
+        candidateModelVersionId: demoDeployedModel,
+        predicted: { kind: 'point' as const, value: 0.6 },
+        provenance: shadowProvenance('[Demo] incumbent-v0.1'),
+        inferredAt: observedAt2 - 24 * 60 * 60 * 1000,
+        observation: { value: 0.72, observedAt: observedAt2 },
+      },
+    ];
+    for (const row of shadowRows) {
+      let observation = undefined;
+      if (row.observation) {
+        const central =
+          row.predicted.kind === 'point' ? row.predicted.value : row.predicted.mean;
+        const { value, observedAt } = row.observation;
+        const error = central - value;
+        observation = {
+          value,
+          observedAt,
+          error,
+          absoluteError: Math.abs(error),
+          ...(row.interval
+            ? { intervalCovered: value >= row.interval.lower && value <= row.interval.upper }
+            : {}),
+          leadTime: observedAt - row.inferredAt,
+          recordedAt: observedAt + 60 * 60 * 1000,
+          recordedBy: userId,
+        };
+      }
+      await ctx.db.insert('shadowEvaluations', {
+        organisationId: args.organisationId,
+        assetId: turbineA,
+        candidateModelVersionId: row.candidateModelVersionId,
+        incumbentModelVersionId: row.incumbentModelVersionId,
+        target: 'degradation_at_horizon',
+        horizon: { value: 14, unit: 'days' },
+        predicted: row.predicted,
+        interval: row.interval,
+        provenance: row.provenance,
+        limitations: ['[Demo] Simulation-only shadow observation'],
+        inferredAt: row.inferredAt,
+        status: observation ? 'observed' : 'pending_outcome',
+        observation,
+        createdAt: now,
+        createdBy: userId,
+      });
+    }
 
     await recordAudit(ctx, args.organisationId, userId, 'demo.seedWorkspace', missionId);
     return missionId;

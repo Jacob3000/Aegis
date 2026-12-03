@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { api } from './_generated/api';
 import schema from './schema';
 import { modules } from './test.setup';
+import type { Id } from './_generated/dataModel';
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -31,6 +32,40 @@ async function aliceContext() {
     estimatorVersion: 'baseline-v0.1',
   });
   return { t, alice, bob, organisationId, assetId, stateId };
+}
+
+async function deployedModel(
+  alice: ReturnType<typeof setup>['alice'],
+  organisationId: Id<'organisations'>
+) {
+  const datasetVersionId = await alice.mutation(api.datasetVersions.create, {
+    organisationId,
+    name: 'Bearing degradation labelled set',
+    sourceRecords: ['obs-1', 'obs-2'],
+    schemaVersion: 'dataset-schema-v1',
+    labelDefinition: 'Degradation at horizon',
+    dataRole: 'training',
+  });
+  const modelVersionId = await alice.mutation(api.modelVersions.create, {
+    organisationId,
+    modelType: 'ridge_regressor',
+    target: 'degradation_at_horizon',
+    trainingDatasetVersionId: datasetVersionId,
+    featureSchemaVersion: 'features-v1',
+    trainingConfig: { l2: 0.01 },
+    metrics: { mae: 0.03 },
+    calibrationReport: { brierScore: 0.1 },
+  });
+  await alice.mutation(api.modelVersions.evaluate, {
+    modelVersionId,
+    gates: [{ name: 'mae', comparator: 'lte', threshold: 0.05, actual: 0.03 }],
+  });
+  await alice.mutation(api.modelVersions.approve, {
+    modelVersionId,
+    decision: 'approved',
+  });
+  await alice.mutation(api.modelVersions.deploy, { modelVersionId });
+  return { datasetVersionId, modelVersionId };
 }
 
 const predictionArgs = {
@@ -137,5 +172,115 @@ describe('predictions', () => {
     await expect(
       bob.query(api.predictions.get, { predictionId })
     ).rejects.toThrowError(/Not a member of this organisation/);
+  });
+
+  it('records governed inference with model provenance and uncertainty (Stage 7)', async () => {
+    const { t, alice, organisationId, assetId } = await aliceContext();
+    const { datasetVersionId, modelVersionId } = await deployedModel(alice, organisationId);
+
+    const predictionId = await alice.mutation(api.predictions.recordInference, {
+      assetId,
+      modelVersionId,
+      horizonDays: 14,
+      predicted: { kind: 'distribution', mean: 0.5, stdDev: 0.05 },
+      interval: { lower: 0.4, upper: 0.6, level: 0.95 },
+      uncertaintyDrivers: ['[test] model residual'],
+    });
+    const read = await alice.query(api.predictions.get, { predictionId });
+    expect(read?.modelVersionId).toBe(modelVersionId);
+    expect(read?.target).toBe('degradation_at_horizon');
+    expect(read?.provenance).toMatchObject({
+      modelId: modelVersionId,
+      modelVersion: modelVersionId,
+      modelType: 'ridge_regressor',
+      target: 'degradation_at_horizon',
+      featureSchemaVersion: 'features-v1',
+      source: 'registry',
+    });
+    expect(read?.uncertainty).toEqual({
+      kind: 'distribution',
+      stdDev: 0.05,
+      interval: { lower: 0.4, upper: 0.6, level: 0.95 },
+    });
+    expect(read?.horizons[0]).toMatchObject({
+      horizonDays: 14,
+      centralEstimate: 0.5,
+      lowerBound: 0.4,
+      upperBound: 0.6,
+    });
+    expect(datasetVersionId).toBeDefined();
+
+    const audits = await t.run(async (ctx) => await ctx.db.query('auditEvents').collect());
+    expect(audits.filter((a) => a.action === 'prediction.recordInference')).toHaveLength(1);
+  });
+
+  it('refuses governed inference from a model that is not deployed', async () => {
+    const { alice, organisationId, assetId } = await aliceContext();
+    const datasetVersionId = await alice.mutation(api.datasetVersions.create, {
+      organisationId,
+      name: 'Undeployed set',
+      sourceRecords: ['obs-1'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: 'Degradation at horizon',
+      dataRole: 'training',
+    });
+    const modelVersionId = await alice.mutation(api.modelVersions.create, {
+      organisationId,
+      modelType: 'ridge_regressor',
+      target: 'degradation_at_horizon',
+      trainingDatasetVersionId: datasetVersionId,
+      featureSchemaVersion: 'features-v1',
+    });
+    await expect(
+      alice.mutation(api.predictions.recordInference, {
+        assetId,
+        modelVersionId,
+        horizonDays: 14,
+        predicted: { kind: 'point', value: 0.5 },
+      })
+    ).rejects.toThrowError(/only a deployed model produces governed predictions/);
+  });
+
+  it('validates uncertainty intervals on governed inference', async () => {
+    const { alice, organisationId, assetId } = await aliceContext();
+    const { modelVersionId } = await deployedModel(alice, organisationId);
+    await expect(
+      alice.mutation(api.predictions.recordInference, {
+        assetId,
+        modelVersionId,
+        horizonDays: 14,
+        predicted: { kind: 'point', value: 0.5 },
+        interval: { lower: 0.6, upper: 0.4, level: 0.95 },
+      })
+    ).rejects.toThrowError(/interval.lower must be less than interval.upper/);
+  });
+
+  it('rejects governed inference from another organisation’s model', async () => {
+    const { alice, bob, organisationId, assetId } = await aliceContext();
+    const bobOrg = await bob.mutation(api.organizations.create, { name: 'Org B' });
+    const bobDataset = await bob.mutation(api.datasetVersions.create, {
+      organisationId: bobOrg,
+      name: 'Bob set',
+      sourceRecords: ['obs-9'],
+      schemaVersion: 'dataset-schema-v1',
+      labelDefinition: 'Degradation at horizon',
+      dataRole: 'training',
+    });
+    const bobModel = await bob.mutation(api.modelVersions.create, {
+      organisationId: bobOrg,
+      modelType: 'ridge_regressor',
+      target: 'degradation_at_horizon',
+      trainingDatasetVersionId: bobDataset,
+      featureSchemaVersion: 'features-v1',
+    });
+    await expect(
+      alice.mutation(api.predictions.recordInference, {
+        assetId,
+        modelVersionId: bobModel,
+        horizonDays: 14,
+        predicted: { kind: 'point', value: 0.5 },
+      })
+    ).rejects.toThrowError(/different organisation/);
+    expect(organisationId).toBeDefined();
   });
 });
