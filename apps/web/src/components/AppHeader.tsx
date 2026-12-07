@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Show, UserButton } from '@clerk/nextjs';
@@ -348,9 +348,114 @@ function MenuIcon({ open }: { open: boolean }) {
   );
 }
 
+function CommandPalette({
+  onClose,
+  pathname,
+}: {
+  onClose: () => void;
+  pathname: string;
+}) {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const matches = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return ALL_ITEMS;
+    return ALL_ITEMS.filter((item) =>
+      `${item.label} ${item.group}`.toLowerCase().includes(normalized)
+    );
+  }, [query]);
+
+  return (
+    <div className="fixed inset-0 z-[70] grid place-items-start bg-[#020508]/70 px-4 pt-[12vh] backdrop-blur-sm">
+      <button
+        type="button"
+        aria-label="Close command palette"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+      />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="aegis-panel relative z-10 w-full max-w-2xl overflow-hidden shadow-[0_28px_100px_rgba(0,0,0,0.5)]"
+      >
+        <div className="flex items-center gap-3 border-b border-zinc-200 px-4 py-3">
+          <span className="grid h-8 w-8 place-items-center border border-cyan-400/30 bg-cyan-400/10 text-cyan-200">
+            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m16 16 4 4" />
+            </svg>
+          </span>
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose();
+            }}
+            placeholder="Jump to a workspace…"
+            className="min-w-0 flex-1 border-0 bg-transparent px-0 py-1 text-sm text-zinc-950 outline-none placeholder:text-zinc-500"
+          />
+          <kbd className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[9px] text-zinc-500">ESC</kbd>
+        </div>
+        <div className="max-h-[50vh] overflow-y-auto p-2">
+          <p className="aegis-label px-2.5 py-2">Navigate</p>
+          {matches.length === 0 ? (
+            <p className="px-2.5 py-8 text-sm text-zinc-500">No matching workspace.</p>
+          ) : (
+            <div className="space-y-1">
+              {matches.map((item) => {
+                const active = isActivePath(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    className={`flex items-center gap-3 rounded border px-3 py-2.5 transition-colors ${
+                      active
+                        ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-100'
+                        : 'border-transparent text-zinc-600 hover:border-zinc-200 hover:bg-zinc-100/70 hover:text-zinc-950'
+                    }`}
+                  >
+                    <NavGlyph name={item.icon} className="h-4 w-4 text-cyan-300" />
+                    <span className="flex-1 text-sm font-medium">{item.label}</span>
+                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-zinc-500">{item.group}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+          <span>Command palette</span>
+          <span>Navigate with intent</span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function AppHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+      if (event.key === 'Escape') setCommandOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <>
@@ -475,6 +580,20 @@ export default function AppHeader() {
             </Show>
 
             <div className="ml-auto flex items-center gap-3">
+              <Show when="signed-in">
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="hidden items-center gap-2 rounded border border-zinc-200 bg-zinc-100/40 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200 md:flex"
+                >
+                  <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
+                    <circle cx="11" cy="11" r="6" />
+                    <path d="m16 16 4 4" />
+                  </svg>
+                  Search
+                  <kbd className="border-l border-zinc-200 pl-2 text-[9px] text-zinc-400">⌘K</kbd>
+                </button>
+              </Show>
               <span className="hidden items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-500 md:flex">
                 <span
                   aria-hidden
@@ -528,6 +647,9 @@ export default function AppHeader() {
           </Show>
         </div>
       </header>
+      <Show when="signed-in">
+        {commandOpen && <CommandPalette onClose={() => setCommandOpen(false)} pathname={pathname} />}
+      </Show>
     </>
   );
 }
