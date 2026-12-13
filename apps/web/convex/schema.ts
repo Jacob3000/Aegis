@@ -436,6 +436,51 @@ export default defineSchema({
     .index('by_org', ['organisationId'])
     .index('by_experiment', ['experimentId']),
 
+  // Scenario Lab executions are append-only operational learning records.
+  // The configuration snapshot makes an execution reproducible while the
+  // persisted result deliberately excludes simulator ground truth.
+  scenarioExecutions: defineTable({
+    organisationId: v.id('organisations'),
+    scenarioId: v.string(),
+    scenarioVersion: v.string(),
+    scenarioName: v.string(),
+    scenarioType: v.string(),
+    seed: v.number(),
+    durationDays: v.number(),
+    configurationSnapshot: v.any(),
+    configurationHash: v.string(),
+    engineVersion: v.string(),
+    modelVersions: v.array(v.string()),
+    provenance: v.literal('simulated'),
+    status: v.union(v.literal('completed'), v.literal('failed')),
+    result: v.optional(v.any()),
+    error: v.optional(v.string()),
+    startedAt: v.number(),
+    completedAt: v.number(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_org_scenario', ['organisationId', 'scenarioId']),
+
+  // Human judgement is additive: a recorded decision never alters the
+  // execution, simulated evidence, or its configuration snapshot.
+  scenarioHumanDecisions: defineTable({
+    organisationId: v.id('organisations'),
+    executionId: v.id('scenarioExecutions'),
+    posture: v.union(
+      v.literal('monitor'),
+      v.literal('inspect'),
+      v.literal('plan-intervention'),
+      v.literal('defer')
+    ),
+    rationale: v.string(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_execution', ['executionId'])
+    .index('by_org', ['organisationId']),
+
   datasetVersions: defineTable({
     organisationId: v.id('organisations'),
     name: v.string(),

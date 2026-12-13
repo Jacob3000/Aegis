@@ -17,6 +17,7 @@ type GlyphName =
   | 'interventions'
   | 'outcomes'
   | 'research'
+  | 'scenarios'
   | 'learning';
 
 type NavItem = {
@@ -57,7 +58,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Research',
-    items: [{ href: '/research', label: 'Research', icon: 'research' }],
+    items: [
+      { href: '/research', label: 'Research', icon: 'research' },
+      { href: '/scenarios', label: 'Scenario Lab', icon: 'scenarios' },
+    ],
   },
   {
     label: 'Learning',
@@ -203,6 +207,13 @@ function NavGlyph({ name, className = 'h-4 w-4' }: { name: GlyphName; className?
         <svg {...common}>
           <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3" />
           <path d="M8 15h8" />
+        </svg>
+      );
+    case 'scenarios':
+      return (
+        <svg {...common}>
+          <path d="M4 7h16M7 4v6m10-6v6M6 11h12v9H6z" />
+          <path d="m9 16 2 2 4-4" />
         </svg>
       );
     case 'learning':

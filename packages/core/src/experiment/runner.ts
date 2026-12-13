@@ -3,7 +3,7 @@ import { SimulationEngine } from '../simulation/engine';
 import { StateEstimator } from '../estimation/estimator';
 import { PredictionEngine } from '../prediction/engine';
 import { EvaluationEngine } from '../evaluation/engine';
-import { EstimatedAssetState, FutureStatePrediction } from '../domain/models';
+import { Evidence, EstimatedAssetState, FutureStatePrediction } from '../domain/models';
 
 export class ExperimentRunner {
   private history: ExperimentRun[] = [];
@@ -48,6 +48,7 @@ export class ExperimentRunner {
       
       const stateHistory: EstimatedAssetState[] = [];
       const predictionHistory: FutureStatePrediction[] = [];
+      const operatorTimeline: NonNullable<ExperimentRun['operatorTimeline']> = [];
 
       // Run Simulation loop
       for (let day = 1; day <= scenario.durationDays; day++) {
@@ -55,7 +56,7 @@ export class ExperimentRunner {
         const simState = simEngine.getState();
         
         // Fetch evidence up to this day
-        const allEvidence = [];
+        const allEvidence: Evidence[] = [];
         simState.observations.forEach((dailyObs, i) => {
           if (i < day) {
             dailyObs.forEach(obs => {
@@ -73,6 +74,14 @@ export class ExperimentRunner {
         // Execute Estimator
         const estState = estimator.estimateState(scenario.assetId, day, allEvidence);
         stateHistory.push(estState);
+        operatorTimeline.push({
+          day,
+          estimatedCondition: estState.condition,
+          estimatedDegradation:
+            estState.estimatedDegradation === 'Unknown' ? null : estState.estimatedDegradation,
+          confidence: estState.confidenceLevel,
+          evidenceCount: allEvidence.length,
+        });
         
         // Execute Predictor every 5 days or at end
         if (day === scenario.durationDays || day % 5 === 0) {
@@ -113,6 +122,7 @@ export class ExperimentRunner {
         numberOfHumanDecisions: 0,
         evaluationStatus: 'Completed'
       };
+      run.operatorTimeline = operatorTimeline;
       
     } catch (e) {
       run.status = 'Failed';

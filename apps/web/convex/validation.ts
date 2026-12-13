@@ -22,6 +22,18 @@ export const KNOWN_UNITS = [
   'days',
   'ppm',
   'm/s^2',
+  // Operational SCADA units (Hill of Towie import). Legitimate channel units,
+  // so governed ingestion can load them without weakening the allow-list.
+  'm/s',
+  'deg',
+  'kVar',
+  'kVarh',
+  'MW',
+  'MWh',
+  'MVar',
+  'kV',
+  's',
+  'unitless',
 ] as const;
 
 const KNOWN_UNIT_SET: ReadonlySet<string> = new Set(KNOWN_UNITS);

@@ -44,6 +44,15 @@ export interface ExperimentRun {
   simulationEndDay: number;
   status: ExperimentStatus;
   configurationSnapshot: SimulationConfig;
+  // Safe for operators: derived exclusively from estimator output and
+  // observable simulated evidence. Ground truth never appears here.
+  operatorTimeline?: Array<{
+    day: number;
+    estimatedCondition: string;
+    estimatedDegradation: number | null;
+    confidence: string;
+    evidenceCount: number;
+  }>;
   evaluationId?: string;
   evaluationRun?: EvaluationRun;
   summary?: ExperimentSummary;

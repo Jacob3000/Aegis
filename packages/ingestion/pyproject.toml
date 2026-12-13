@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-ingestion"
+version = "0.1.0"
+description = "Offline ingestion of authorised operational wind-farm datasets into governed Aegis bundles (DATA_STRATEGY §3/§4)"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+test = []
+
+[project.scripts]
+aegis-ingest = "aegis_ingestion.cli:main"
+
+[tool.setuptools]
+packages = ["aegis_ingestion"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../training"]
+testpaths = ["tests"]

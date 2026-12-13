@@ -25,14 +25,14 @@ Requirement identifiers (`AEG-REQ-`, `AEG-ACC-`, `AEG-NFR-`) are defined in `pro
 | AEG-REQ-051–056, AEG-ACC-032–035 | Experiment framework | Existing in export | experiment and research modules | Preserve archived baselines |
 | — | Experiment A | Archived research baseline | 120 runs; 8 conditions × 3 policies × 5 seeds | Never overwrite; create new experiment versions |
 | — | Stage 4E.1a.2 correction | Corrected in working tree | validated separately; not in uploaded ZIP | Covered — no further fix required |
-| AEG-REQ-057–062, AEG-ACC-036–039 | Learning Workspace | Implemented (Stages 6–7) | Next.js Learning Centre + Convex datasets/reviews/training runs/model registry; governed inference provenance, shadow evaluation and monitoring | Add operational data sources and reviewer workflow polish |
-| — | Production data ingestion | Not verified | Demo provider present | Design integrations and validation |
+| AEG-REQ-057–062, AEG-ACC-036–039 | Learning Workspace | Implemented (Stages 6–7) | Next.js Learning Centre + Convex datasets/reviews/training runs/model registry; governed inference provenance, shadow evaluation and monitoring | Add reviewer workflow polish and load operational data |
+| — | Production data ingestion | Offline pipeline + governed bulk loader implemented | `packages/ingestion` (`aegis-ingest ingest/load`) safely extracts authorised zips, validates/quarantines, curates telemetry, and loads via admin-guarded `convex/ingestion.ts` mutations with checksum-matched manifest | Monitor accept/reject rate; scale curated subset |
 | AEG-NFR-004, AEG-NFR-010 | Convex persistence | Implemented (Stage 2) | `apps/web/convex/` schema, auth, orgs on `beaming-labrador-464` | Extend to full domain model |
 | — | Next.js application | Implemented (Stage 2) | `apps/web/` Next.js 16 shell, deployed to Vercel | Migrate remaining UI from Vite app |
 | — | Python training pipeline | Implemented (Stage 6) | `packages/training`: stdlib offline pipeline with canonical checksums, leakage-safe splits, baselines, metrics/calibration/subgroups and Convex-ready run metadata | Extend adapters/registry in Stage 7 |
 | — | LLM/RAG service | Not verified | SDK dependency exists; active source call not confirmed | Implement provider adapter and retrieval evaluation |
 | AEG-REQ-061, AEG-REQ-062 | Model registry | Implemented (Stage 7) | `modelVersions.ts` evaluate → approve → deploy → rollback lifecycle; governed inference, shadow evaluation and monitoring in Convex | Validate against real operational data |
-| — | Real operational wind-turbine data | Not present/verified | Simulation data only in inspected baseline | Acquire authorised datasets |
+| — | Real operational wind-turbine data | Ingested + subset loaded | Hill of Towie 2024 SCADA + shutdown (21 Siemens turbines): full bundle generated; T01–T03 Jan-2024 subset (35,664 obs) loaded into Convex with checksum `fnv1a32:b7e1084d` and 25 pending label reviews | Review label candidates; expand loaded window |
 | — | Autonomous actuation | Out of scope | Human accountability principle | No implementation planned |
 
 ## Documentation completeness

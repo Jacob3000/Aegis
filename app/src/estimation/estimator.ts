@@ -195,12 +195,16 @@ export class StateEstimator {
       const isVerified = Boolean(latestInspection && verifiedByInspection.has(s) && calibratedByInspection[s] !== undefined);
       const isFaulty = isVerified && faultyByInspection.has(s);
 
+      const hasNonFaultyHistory = features[s].values.length > 0 && !faultyByInspection.has(s);
       if (hasValidOnline && !isFaulty) {
         channelProvenance[s] = 'OnlineSensor';
       } else if (hasValidOnline && isFaulty) {
         channelProvenance[s] = 'InspectionRecalibrated';
       } else if (!hasValidOnline && isVerified) {
         channelProvenance[s] = 'InspectionRecovered';
+      } else if (!hasValidOnline && latestInspection && hasNonFaultyHistory && !isVerified) {
+        // Stage 4E.1a.2: a failed current verification must not erase valid non-faulty history.
+        channelProvenance[s] = 'OnlineSensor';
       } else {
         channelProvenance[s] = 'Unavailable';
       }
@@ -333,14 +337,19 @@ export class StateEstimator {
     for (const ch of degradationChannels) {
       const prov = channelProvenance[ch.name];
       if (prov === 'OnlineSensor') {
-        // Valid online channel: preserve 100% of online sensor observation and full weight
+        // Full-coverage online channels keep their full weight. Sparse non-faulty history
+        // retained after a failed verification is weighted by window coverage only.
+        const onlineCount = features[ch.name].values.length;
+        const fullCoverage = features[ch.name].missingCount <= effectiveWindow / 2 && onlineCount > 0;
+        const histLoad = getObservedDaysLoadMedian(features[ch.name].observedDays);
+        const histOnlineD = computeSensorDegradation(ch.name, features[ch.name].median, histLoad);
         independentOnlineEstimates.push({
-          name: ch.name,
-          d: ch.onlineD,
-          weight: ch.baseWeight,
+          name: fullCoverage ? ch.name : `${ch.name} (OnlineHistory)`,
+          d: fullCoverage ? ch.onlineD : histOnlineD,
+          weight: fullCoverage ? ch.baseWeight : ch.baseWeight * (onlineCount / effectiveWindow),
           sourceId: `sensor:${ch.name}`
         });
-        displayChannelDegradation[ch.name] = ch.onlineD;
+        displayChannelDegradation[ch.name] = fullCoverage ? ch.onlineD : histOnlineD;
       } else if (prov === 'InspectionRecalibrated' && latestInspection) {
         // Explicitly faulty/drifted online channel: blend with inspection calibration at partial weight
         const rf = latestInspection.recencyFactor;
@@ -490,6 +499,12 @@ export class StateEstimator {
       latestInspResult?.anomalyConfirmation?.contradictionResolved ??
       latestInspection?.evidence.provenance?.contradictionResolved
     );
+    const unresolvedContradiction = Boolean(latestInspection) && !contradictionResolved;
+
+    // Stage 4E.1a.2: pooled dilution must not present an unresolved contradiction as Strong or Moderate.
+    if (unresolvedContradiction && (evidenceAgreement === 'Strong' || evidenceAgreement === 'Moderate')) {
+      evidenceAgreement = 'Weak';
+    }
 
     // Signals
     const primarySignals: string[] = [];
@@ -563,10 +578,14 @@ export class StateEstimator {
         ? HIGH_CONFIDENCE_UNCERTAINTY_FLOOR
         : (evidenceAgreement === 'Conflicting' ? 0.30 : evidenceAgreement === 'Weak' ? 0.22 : 0.14);
 
-      if (evidenceAgreement === 'Conflicting' || evidenceAgreement === 'Weak' || (!contradictionResolved && variance >= DISAGREEMENT_VARIANCE_THRESHOLDS.moderateMax)) {
-        // Conflicting or weak-agreement inspection widens uncertainty rather than narrowing it
+      if (evidenceAgreement === 'Conflicting' || evidenceAgreement === 'Weak' || unresolvedContradiction) {
+        // Conflicting, weak, or unresolved inspection disagreement widens uncertainty rather than narrowing it.
+        // An unresolved contradiction keeps at least the 0.30 disagreement width.
         const spreadPenalty = Math.sqrt(variance) * 0.45;
         baseRangeWidth = Math.min(0.45, Math.max(sensorBaseWidth, inspUnc + spreadPenalty));
+        if (unresolvedContradiction) {
+          baseRangeWidth = Math.max(baseRangeWidth, 0.30);
+        }
         confidenceLevel = 'Low';
         if (evidenceAgreement === 'Conflicting') {
           informationGaps.push('Conflicting signals between main sensors.');
