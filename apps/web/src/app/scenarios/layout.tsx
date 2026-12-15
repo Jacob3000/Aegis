@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import AppHeader from '@/components/AppHeader';
 import DataBoundary from '@/components/DataBoundary';
@@ -12,7 +13,9 @@ export const metadata: Metadata = {
 export default function ScenariosLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <AppHeader />
+      <Suspense fallback={<div className="h-20 border-b border-zinc-800/60" aria-hidden />}>
+        <AppHeader />
+      </Suspense>
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -25,7 +28,9 @@ export default function ScenariosLayout({ children }: { children: React.ReactNod
             </p>
           </div>
         </header>
-        <ScenarioNav />
+        <Suspense fallback={<div className="mt-6 h-10 border-b border-zinc-200" aria-hidden />}>
+          <ScenarioNav />
+        </Suspense>
         <div className="mt-6">
           <DataBoundary>{children}</DataBoundary>
         </div>
