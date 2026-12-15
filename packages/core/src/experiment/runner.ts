@@ -1,9 +1,5 @@
 import { Scenario, ExperimentRun, ExperimentSummary } from './models';
-import { SimulationEngine } from '../simulation/engine';
-import { StateEstimator } from '../estimation/estimator';
-import { PredictionEngine } from '../prediction/engine';
-import { EvaluationEngine } from '../evaluation/engine';
-import { Evidence, EstimatedAssetState, FutureStatePrediction } from '../domain/models';
+import { ScenarioSession } from './session';
 
 export class ExperimentRunner {
   private history: ExperimentRun[] = [];
@@ -42,87 +38,23 @@ export class ExperimentRunner {
     this.history.push(run);
 
     try {
-      const simEngine = new SimulationEngine(configSnapshot);
-      const estimator = new StateEstimator();
-      const predictor = new PredictionEngine();
-      
-      const stateHistory: EstimatedAssetState[] = [];
-      const predictionHistory: FutureStatePrediction[] = [];
-      const operatorTimeline: NonNullable<ExperimentRun['operatorTimeline']> = [];
-
-      // Run Simulation loop
+      // Batch execution is the steppable session advanced to completion:
+      // identical per-day evidence, estimation and prediction logic.
+      const session = new ScenarioSession(scenario, seed, { runId: experimentId });
       for (let day = 1; day <= scenario.durationDays; day++) {
-        simEngine.step();
-        const simState = simEngine.getState();
-        
-        // Fetch evidence up to this day
-        const allEvidence: Evidence[] = [];
-        simState.observations.forEach((dailyObs, i) => {
-          if (i < day) {
-            dailyObs.forEach(obs => {
-              allEvidence.push({
-                id: `${obs.id}-${i}`, assetId: scenario.assetId, type: 'Sensor', source: obs.type,
-                value: obs.value !== null ? obs.value.toFixed(2) : 'N/A', unit: obs.unit,
-                timestamp: obs.timestamp, quality: obs.quality, relevance: 'High',
-                status: obs.availability === 'Available' ? 'active' : 'archived',
-                provenance: { source: 'SimulationEngine' }, title: `${obs.type} Reading`
-              });
-            });
-          }
-        });
-        
-        // Execute Estimator
-        const estState = estimator.estimateState(scenario.assetId, day, allEvidence);
-        stateHistory.push(estState);
-        operatorTimeline.push({
-          day,
-          estimatedCondition: estState.condition,
-          estimatedDegradation:
-            estState.estimatedDegradation === 'Unknown' ? null : estState.estimatedDegradation,
-          confidence: estState.confidenceLevel,
-          evidenceCount: allEvidence.length,
-        });
-        
-        // Execute Predictor every 5 days or at end
-        if (day === scenario.durationDays || day % 5 === 0) {
-          const prediction = predictor.predictState(scenario.assetId, day, estState, [...stateHistory], allEvidence);
-          predictionHistory.push(prediction);
-        }
+        session.step();
       }
-      
-      // Evaluation boundary
-      const evalEngine = new EvaluationEngine();
-      const groundTruth = simEngine.getState().groundTruth;
-      
-      // We explicitly DO NOT pass GroundTruth to the estimator or predictor.
-      // We pass it to the evaluation engine here.
-      const evalRun = evalEngine.evaluate(
-        scenario.assetId,
-        groundTruth,
-        stateHistory,
-        predictionHistory,
-        [] // No human decisions automatically generated
-      );
-      
+
+      // Evaluation boundary: GroundTruth is consumed only here and never
+      // enters the operator timeline or run summary's estimated fields.
+      const evalRun = session.evaluate([]);
+
       run.evaluationId = evalRun.evaluationId;
       run.evaluationRun = evalRun;
       run.completedAt = new Date().toISOString();
       run.status = 'Completed';
-      
-      const finalEst = stateHistory[stateHistory.length - 1];
-      const finalGt = groundTruth[groundTruth.length - 1];
-      
-      run.summary = {
-        finalEstimatedCondition: finalEst.condition,
-        finalGroundTruthCondition: finalGt.stage,
-        finalEstimatedDegradation: finalEst.estimatedDegradation === "Unknown" ? 0 : finalEst.estimatedDegradation,
-        finalGroundTruthDegradation: finalGt.degradation,
-        numberOfPredictions: predictionHistory.length,
-        numberOfDecisions: 0,
-        numberOfHumanDecisions: 0,
-        evaluationStatus: 'Completed'
-      };
-      run.operatorTimeline = operatorTimeline;
+      run.summary = session.getSummary();
+      run.operatorTimeline = session.getOperatorTimeline();
       
     } catch (e) {
       run.status = 'Failed';

@@ -17,6 +17,8 @@ export interface Scenario {
   status: ScenarioStatus;
   configuration: SimulationConfig;
   type: string;
+  /** Available intervention period in simulated days (Scenario Lab §3.1). */
+  decisionWindowDays?: number;
 }
 
 export type ExperimentStatus = 'Running' | 'Completed' | 'Failed';

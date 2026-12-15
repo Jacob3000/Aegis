@@ -1,4 +1,4 @@
-import { SimulationConfig, GroundTruth, SensorObservation, SimulationState, OperatingRegime, SimulationEvent, SimulationInterventionState, defaultSimulationConfig } from './models';
+import { SimulationConfig, GroundTruth, SensorObservation, SimulationState, OperatingRegime, SimulationEvent, SimulationInterventionState, OperationalDirective, defaultSimulationConfig } from './models';
 import { Intervention } from '../domain/intervention';
 import { InspectionResult, SensorVerificationRecord } from '../domain/models';
 
@@ -7,6 +7,11 @@ class PRNG {
   private seed: number;
   constructor(seed: number) {
     this.seed = seed;
+  }
+  // Returns the current internal seed so a deterministic stream can be
+  // checkpointed and restored without replaying prior draws.
+  public getSeed(): number {
+    return this.seed;
   }
   // returns float between 0 and 1
   next(): number {
@@ -22,6 +27,17 @@ class PRNG {
   }
 }
 
+/**
+ * Full engine checkpoint. Contains evaluation-only GroundTruth and therefore
+ * must never be returned to operational clients or persisted in an
+ * operator-facing query payload.
+ */
+export interface SimulationSnapshot {
+  state: SimulationState;
+  prngSeed: number;
+  inspectionPrngSeed: number;
+}
+
 export class SimulationEngine {
   private state: SimulationState;
   private prng: PRNG;
@@ -30,7 +46,7 @@ export class SimulationEngine {
   // Constants for models
   private L_nom = 75; // Nominal load %
   
-  constructor(config?: Partial<SimulationConfig>) {
+  constructor(config?: Partial<SimulationConfig>, options?: { skipInitialStep?: boolean }) {
     const mergedConfig: SimulationConfig = {
       ...defaultSimulationConfig,
       ...(config || {}),
@@ -51,14 +67,39 @@ export class SimulationEngine {
       inspectionResults: [],
       events: [{ day: 0, message: 'Simulation initialized.', type: 'info' }],
       activeInterventions: [],
+      operationalDirectives: [],
       isPaused: true
     };
     
-    this.step(); // Generate day 0
+    if (!options?.skipInitialStep) {
+      this.step(); // Generate day 0
+    }
   }
 
   public getState(): SimulationState {
     return this.state;
+  }
+
+  /**
+   * Captures the complete deterministic engine state, including PRNG stream
+   * positions, so stepping can be paused and resumed exactly.
+   * Evaluation-only: includes GroundTruth. Never expose to operational clients.
+   */
+  public serialize(): SimulationSnapshot {
+    return {
+      state: JSON.parse(JSON.stringify(this.state)) as SimulationState,
+      prngSeed: this.prng.getSeed(),
+      inspectionPrngSeed: this.inspectionPrng.getSeed(),
+    };
+  }
+
+  public static restore(snapshot: SimulationSnapshot): SimulationEngine {
+    const engine = Object.create(SimulationEngine.prototype) as SimulationEngine;
+    engine.L_nom = 75;
+    engine.state = JSON.parse(JSON.stringify(snapshot.state)) as SimulationState;
+    engine.prng = new PRNG(snapshot.prngSeed);
+    engine.inspectionPrng = new PRNG(snapshot.inspectionPrngSeed);
+    return engine;
   }
 
   public applyIntervention(intervention: Intervention) {
@@ -90,6 +131,32 @@ export class SimulationEngine {
     this.state.activeInterventions.push(newIntervention);
   }
 
+  /**
+   * Applies a persistent operational directive (load curtailment or shutdown).
+   * Directives are additive actions that change how the asset is operated; they
+   * are distinct from physical maintenance interventions.
+   */
+  public applyDirective(directive: OperationalDirective) {
+    if (!this.state.operationalDirectives) {
+      this.state.operationalDirectives = [];
+    }
+    if (this.state.operationalDirectives.some(d => d.directiveId === directive.directiveId)) {
+      return;
+    }
+    this.state.operationalDirectives.push(directive);
+    const message = directive.type === 'shut-down'
+      ? `Asset shutdown directive applied from Day ${directive.startDay}.`
+      : `Reduced-load directive applied from Day ${directive.startDay}.`;
+    this.state.events.push({
+      eventId: `evt-${this.state.day}-${this.state.events.length}`,
+      day: this.state.day,
+      message,
+      type: directive.type === 'shut-down' ? 'warning' : 'info',
+      eventType: 'Generic',
+      decisionId: directive.sourceDecisionId,
+    });
+  }
+
   public step() {
     const day = this.state.day;
     const config = this.state.config;
@@ -109,6 +176,14 @@ export class SimulationEngine {
         }
       }
     });
+
+    // Persistent operational directives (distinct from maintenance).
+    const activeDirectives = (this.state.operationalDirectives || []).filter(
+      directive => directive.startDay <= day
+    );
+    const isShutdown = activeDirectives.some(directive => directive.type === 'shut-down');
+    const isReducedLoad = !isShutdown && activeDirectives.some(directive => directive.type === 'reduce-load');
+    const isOffline = isMaintenanceDowntime || isShutdown;
 
     let prevD = day === 0 ? config.initialDegradation : this.state.groundTruth[day - 1].degradation;
 
@@ -133,7 +208,7 @@ export class SimulationEngine {
     // Determine regime (some random transitions for variability)
     let regime: OperatingRegime = 'Normal';
     const rawRegimeR = this.prng.next();
-    if (isMaintenanceDowntime) {
+    if (isOffline) {
       regime = 'Maintenance';
     } else if (day > 0) {
       const prevRegime = this.state.groundTruth[day - 1].regime;
@@ -159,15 +234,19 @@ export class SimulationEngine {
     let regimeBase = config.baseLoad;
     if (config.loadProfile === 'High') {
       regimeBase = 95;
-      if (!isMaintenanceDowntime) regime = 'High';
+      if (!isOffline) regime = 'High';
     } else {
       if (regime === 'High') regimeBase = 90;
     }
     if (regime === 'Low') regimeBase = 45;
     
     let actualLoad = Math.max(0, Math.min(100, regimeBase + this.prng.nextGaussian() * noiseLevels.load * 5));
-    if (isMaintenanceDowntime) {
+    if (isOffline) {
       actualLoad = 0;
+    } else if (isReducedLoad) {
+      // Curtailment reduces mechanical load (and therefore degradation rate)
+      // while the asset remains operational.
+      actualLoad = Math.max(0, Math.min(100, actualLoad * 0.6));
     }
 
     // Calculate new true degradation
@@ -177,7 +256,7 @@ export class SimulationEngine {
     // Always call PRNG to keep sequence aligned
     const rawProcessNoise = this.prng.nextGaussian();
     
-    if (day > 0 && prevD < 1 && !isMaintenanceDowntime) {
+    if (day > 0 && prevD < 1 && !isOffline) {
       if (config.degradationProfile === 'Accelerating') {
         currentK = config.k * (1 + (day / 100)); // Increases over time
       } else if (config.degradationProfile === 'Sudden') {
@@ -212,7 +291,7 @@ export class SimulationEngine {
     let actualStress = 100 + (actualLoad * 0.8) + (newD * 50);
     let actualPower = actualLoad * 20 - (newD * 100);
 
-    if (isMaintenanceDowntime) {
+    if (isOffline) {
       actualSpeed = 0;
       actualTemp = 25; // ambient
       actualStress = 0;
@@ -255,7 +334,7 @@ export class SimulationEngine {
     let obsVibration = 1.0 + (5.0 * newD) + (0.05 * (actualLoad - 70)) + nVib * noiseLevels.vibration;
     let obsTemp = actualTemp + nTemp * noiseLevels.temperature;
     
-    if (config.conflictingEvidence && day >= 1 && !isMaintenanceDowntime) {
+    if (config.conflictingEvidence && day >= 1 && !isOffline) {
        obsTemp = 60 + nConflictingTemp * noiseLevels.temperature;
     }
     
@@ -264,7 +343,7 @@ export class SimulationEngine {
     let obsStress = actualStress + nStress * noiseLevels.stress;
     let obsPower = actualPower + nPower * noiseLevels.power;
     
-    if (isMaintenanceDowntime) {
+    if (isOffline) {
       obsVibration = Math.abs(nMaintVib * 0.05); // near zero vibration
       obsTemp = 25 + nMaintTemp * 0.5; // ambient temperature
       obsSpeed = Math.abs(nMaintSpeed * 0.1); // zero speed
@@ -573,6 +652,7 @@ export class SimulationEngine {
       inspectionResults: [],
       events: [{ day: 0, message: 'Simulation initialized.', type: 'info' }],
       activeInterventions: [],
+      operationalDirectives: [],
       isPaused: true
     };
     this.step();

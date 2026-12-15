@@ -68,7 +68,13 @@ export class EvaluationEngine {
   private evaluateStates(gt: GroundTruth[], states: EstimatedAssetState[]): StateEvaluation[] {
     const evals: StateEvaluation[] = [];
     for (const state of states) {
-      const actual = gt.find(g => g.day === (state as any).day);
+      // EstimatedAssetState has no `day` field; the estimator records the day in
+      // its `timestamp` ("Day N"). Fall back to that so state metrics are real.
+      const explicitDay = (state as { day?: number }).day;
+      const timestampDay = Number(state.timestamp?.match(/Day (\d+)/)?.[1]);
+      const stateDay = explicitDay ?? (Number.isFinite(timestampDay) ? timestampDay : undefined);
+      if (stateDay === undefined) continue;
+      const actual = gt.find(g => g.day === stateDay);
       if (actual) {
         const estimated = state.estimatedDegradation as number;
         const error = estimated - actual.degradation;
@@ -79,7 +85,7 @@ export class EvaluationEngine {
         else if (estimated >= 0.20) estimatedCondition = 'Early degradation';
         
         evals.push({
-          day: (state as any).day,
+          day: stateDay,
           estimatedDegradation: (state.estimatedDegradation as number) || 0,
           trueDegradation: actual.degradation,
           absoluteError: Math.abs(error),

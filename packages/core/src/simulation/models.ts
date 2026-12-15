@@ -64,6 +64,19 @@ export const defaultSimulationConfig: SimulationConfig = {
 };
 
 export type OperatingRegime = 'Normal' | 'High' | 'Low' | 'Maintenance';
+
+/**
+ * Operational directives model human actions that change how the asset is
+ * operated rather than performing a physical intervention. They persist until
+ * the scenario ends (or are superseded by a later directive).
+ */
+export interface OperationalDirective {
+  directiveId: string;
+  type: 'reduce-load' | 'shut-down';
+  startDay: number;
+  sourceDecisionId?: string;
+}
+
 export interface GroundTruth {
   day: number;
   degradation: number; // 0 to 1
@@ -94,6 +107,7 @@ export interface SimulationState {
   inspectionResults?: InspectionResult[];
   events: SimulationEvent[];
   activeInterventions: SimulationInterventionState[];
+  operationalDirectives?: OperationalDirective[];
   isPaused: boolean;
 }
 export interface SimulationEvent {

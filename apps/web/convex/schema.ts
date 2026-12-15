@@ -481,6 +481,174 @@ export default defineSchema({
     .index('by_execution', ['executionId'])
     .index('by_org', ['organisationId']),
 
+  // Data-driven scenario authoring. Published versions are immutable and a
+  // scenario has at most one active published version; archives are retained
+  // for provenance rather than deleted. Only engine-supported primitives and
+  // action capabilities validate (§3.3).
+  scenarioDefinitions: defineTable({
+    organisationId: v.id('organisations'),
+    scenarioId: v.string(),
+    scenarioVersion: v.string(),
+    name: v.string(),
+    description: v.string(),
+    type: v.string(),
+    assetId: v.string(),
+    durationDays: v.number(),
+    seed: v.number(),
+    decisionWindowDays: v.optional(v.number()),
+    configuration: v.any(),
+    supportedActions: v.array(v.string()),
+    category: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+    status: v.union(v.literal('draft'), v.literal('published'), v.literal('archived')),
+    publishedAt: v.optional(v.number()),
+    archivedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_org_scenario', ['organisationId', 'scenarioId'])
+    .index('by_org_status', ['organisationId', 'status']),
+
+  // Interactive Scenario Lab sessions. Unlike `scenarioExecutions` (which is a
+  // batch, immutable record) a session is stepped, pausable and may receive
+  // human decisions and simulated actions before it completes. The full
+  // scenario snapshot plus the action log make every checkpoint replayable.
+  // GroundTruth is never persisted here.
+  scenarioSessions: defineTable({
+    organisationId: v.id('organisations'),
+    scenarioId: v.string(),
+    scenarioVersion: v.string(),
+    scenarioName: v.string(),
+    scenarioType: v.string(),
+    seed: v.number(),
+    durationDays: v.number(),
+    configurationSnapshot: v.any(),
+    configurationHash: v.string(),
+    scenarioSnapshot: v.any(),
+    engineVersion: v.string(),
+    modelVersions: v.array(v.string()),
+    provenance: v.literal('simulated'),
+    status: v.union(
+      v.literal('configured'),
+      v.literal('running'),
+      v.literal('paused'),
+      v.literal('awaiting_decision'),
+      v.literal('completed'),
+      v.literal('failed'),
+      v.literal('cancelled')
+    ),
+    currentDay: v.number(),
+    predictionIntervalDays: v.number(),
+    actions: v.array(v.any()),
+    sessionVersion: v.number(),
+    result: v.optional(v.any()),
+    error: v.optional(v.string()),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId'])
+    .index('by_org_status', ['organisationId', 'status']),
+
+  // Append-only lifecycle/event trace for an interactive session.
+  scenarioRunEvents: defineTable({
+    organisationId: v.id('organisations'),
+    sessionId: v.id('scenarioSessions'),
+    seq: v.number(),
+    day: v.number(),
+    type: v.string(),
+    payload: v.optional(v.any()),
+    at: v.number(),
+  })
+    .index('by_session', ['sessionId', 'seq'])
+    .index('by_org', ['organisationId']),
+
+  // Human decisions are additive and never overwrite the Aegis assessment.
+  scenarioSessionDecisions: defineTable({
+    organisationId: v.id('organisations'),
+    sessionId: v.id('scenarioSessions'),
+    simulationDay: v.number(),
+    action: v.string(),
+    posture: v.optional(v.string()),
+    rationale: v.string(),
+    additionalObservations: v.optional(v.string()),
+    decisionConfidence: v.optional(v.string()),
+    constraints: v.optional(v.array(v.string())),
+    aegisRecommendation: v.optional(v.any()),
+    agreesWithAegis: v.optional(v.boolean()),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_session', ['sessionId'])
+    .index('by_org', ['organisationId']),
+
+  // One operator-safe DecisionEngine assessment per simulated day. The payload
+  // is derived from estimates/predictions/evidence only and never GroundTruth.
+  scenarioAssessments: defineTable({
+    organisationId: v.id('organisations'),
+    sessionId: v.id('scenarioSessions'),
+    assessmentId: v.string(),
+    simulationDay: v.number(),
+    provenance: v.literal('simulated'),
+    payload: v.any(),
+    createdAt: v.number(),
+  })
+    .index('by_session', ['sessionId', 'simulationDay'])
+    .index('by_org', ['organisationId']),
+
+  // Append-only log of simulated effects chosen by a human or Aegis-in-loop.
+  scenarioActions: defineTable({
+    organisationId: v.id('organisations'),
+    sessionId: v.id('scenarioSessions'),
+    simulationDay: v.number(),
+    actionId: v.string(),
+    action: v.string(),
+    decisionId: v.optional(v.id('scenarioSessionDecisions')),
+    rationale: v.optional(v.string()),
+    applyAtDay: v.number(),
+    effect: v.string(),
+    appliedAt: v.string(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_session', ['sessionId'])
+    .index('by_org', ['organisationId']),
+
+  // Evaluation-only record. The payload may contain GroundTruth-derived error
+  // metrics and must only be returned to authorised runner/evaluator roles.
+  scenarioEvaluationRecords: defineTable({
+    organisationId: v.id('organisations'),
+    sessionId: v.id('scenarioSessions'),
+    evaluationId: v.string(),
+    evaluatorVersion: v.string(),
+    simulationStartDay: v.number(),
+    simulationEndDay: v.number(),
+    provenance: v.literal('simulated'),
+    payload: v.any(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_session', ['sessionId'])
+    .index('by_org', ['organisationId']),
+
+  // A persisted two-session comparison. Mismatches are surfaced, not rejected:
+  // comparing different scenarios is allowed but explicitly non-equivalent.
+  scenarioComparisons: defineTable({
+    organisationId: v.id('organisations'),
+    sessionIds: v.array(v.id('scenarioSessions')),
+    status: v.union(v.literal('matched'), v.literal('mismatched')),
+    mismatches: v.array(v.string()),
+    provenance: v.literal('simulated'),
+    payload: v.any(),
+    createdAt: v.number(),
+    createdBy: v.string(),
+  })
+    .index('by_org', ['organisationId']),
+
   datasetVersions: defineTable({
     organisationId: v.id('organisations'),
     name: v.string(),

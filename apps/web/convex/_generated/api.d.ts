@@ -35,6 +35,8 @@ import type * as outcomes from "../outcomes.js";
 import type * as predictions from "../predictions.js";
 import type * as reasoning from "../reasoning.js";
 import type * as reasoningInputs from "../reasoningInputs.js";
+import type * as scenarioAuthoring from "../scenarioAuthoring.js";
+import type * as scenarioDatasets from "../scenarioDatasets.js";
 import type * as scenarioLab from "../scenarioLab.js";
 import type * as sensors from "../sensors.js";
 import type * as shadowEvaluations from "../shadowEvaluations.js";
@@ -76,6 +78,8 @@ declare const fullApi: ApiFromModules<{
   predictions: typeof predictions;
   reasoning: typeof reasoning;
   reasoningInputs: typeof reasoningInputs;
+  scenarioAuthoring: typeof scenarioAuthoring;
+  scenarioDatasets: typeof scenarioDatasets;
   scenarioLab: typeof scenarioLab;
   sensors: typeof sensors;
   shadowEvaluations: typeof shadowEvaluations;
